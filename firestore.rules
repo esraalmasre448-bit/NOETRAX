@@ -1,0 +1,12 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // NOETRAX currently has no configured Firebase data model.
+    // Deny every client request until collections, ownership checks,
+    // authentication claims, and server-only fields are specified and tested.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
