@@ -19,7 +19,7 @@ NOETRAX is an independent native Android project built with Kotlin and Jetpack C
 - Kotlin: 2.0.21
 
 ## Build
-GitHub Actions builds a debug APK on pushes to `main` and manual workflow runs. The APK is uploaded as a workflow artifact.
+GitHub Actions builds a debug APK on pushes to `main` and manual workflow runs. On successful pushes to `main`, the debug APK is published as an asset on a GitHub Release (not as an Actions artifact). Pull-request builds compile and verify the APK but do not publish it.
 
 ## Current scope
 This is the first foundation milestone. External integrations (Sehati, official WhatsApp Business Platform, and Sham Cash verification) are not enabled yet. They require verified API access, secure server-side credentials, and explicit authorization. No payment is automatically confirmed from a screenshot or unverified notification.
