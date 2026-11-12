@@ -2,6 +2,8 @@ package com.noetrax.app
 
 import android.os.Bundle
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.compose.ui.platform.LocalContext
@@ -68,6 +70,7 @@ private fun NoetraxApp() {
             when (page) {
                 "الرئيسية" -> Dashboard(emergencyStopped, { emergencyStopped = !emergencyStopped }, { page = it })
                 "الإعدادات" -> SettingsScreen(soundEnabled, { soundEnabled = it; prefs.edit().putBoolean("sound_enabled", it).apply() }, soundVolume, { soundVolume = it; prefs.edit().putInt("sound_volume", it.toInt()).apply() }, replayIntro, { replayIntro = it; prefs.edit().putBoolean("replay_intro", it).apply() }, { intro = true })
+                "الرسائل والطلبات" -> NotificationCenterScreen { page = "الرئيسية" }
                 else -> ModuleScreen(page) { page = "الرئيسية" }
             }
         }
@@ -158,6 +161,42 @@ private fun ModuleScreen(title: String, onBack: () -> Unit) {
                 Text("غير موصول حالياً", color = Gold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text("هذه الشاشة لا تدّعي وجود اتصال أو بيانات فعلية. يلزم إعداد التكامل الرسمي والصلاحيات والخادم قبل تفعيل وظائف هذه الوحدة.", color = Muted, fontSize = 13.sp, lineHeight = 21.sp)
                 Text("لن يتم تنفيذ أي إجراء مالي أو إرسال رسالة من هذه الشاشة في وضعها الحالي.", color = Color.White, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun NotificationCenterScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var refresh by remember { mutableIntStateOf(0) }
+    val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(context.packageName) == true
+    val events = remember(refresh) { LocalEventStore.read(context) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TextButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null); Text("رجوع") }
+        Text("الرسائل والإشعارات", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (enabled) "صلاحية الإشعارات مفعّلة" else "صلاحية الإشعارات غير مفعّلة", color = if (enabled) Green else Gold, fontWeight = FontWeight.Bold)
+                Text("يعرض NOETRAX محتوى الإشعار الذي يتيحه التطبيق المرسل فقط. إذا أخفى واتساب معاينة الرسالة فلن يستطيع NOETRAX استخراج نصها.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Button(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text("فتح إعدادات صلاحية الإشعارات") }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("عدد الأحداث المحفوظة: " + events.length(), color = Color.White, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { LocalEventStore.clear(context); refresh++ }) { Text("مسح السجل", color = Blood) }
+        }
+        if (events.length() == 0) Text("لا توجد إشعارات محفوظة حتى الآن.", color = Muted)
+        for (index in events.length() - 1 downTo 0) {
+            val event = events.optJSONObject(index) ?: continue
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(event.optString("title", "إشعار"), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(event.optString("body"), color = Muted, fontSize = 13.sp)
+                    Text(event.optString("app"), color = Blue, fontSize = 10.sp)
+                    Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(event.optLong("time"))), color = Muted, fontSize = 10.sp)
+                }
             }
         }
     }
