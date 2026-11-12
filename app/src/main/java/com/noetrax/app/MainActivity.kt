@@ -193,11 +193,11 @@ private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Uni
     LaunchedEffect(Unit) {
         if (soundEnabled) tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 350)
         repeat(6) { i ->
-            delay(1050)
+            delay(2200)
             phase = i + 1
-            if (soundEnabled) tone.startTone(if (i % 2 == 0) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP2, 260)
+            if (soundEnabled) tone.startTone(if (i % 2 == 0) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP2, 320)
         }
-        delay(900)
+        delay(1800)
         onSkip()
     }
     Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF281019), Void), radius = 900f)), contentAlignment = Alignment.Center) {
@@ -229,7 +229,7 @@ private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Uni
                 repeat(6) { index -> Box(Modifier.size(if (phase >= index) 8.dp else 6.dp).clip(CircleShape).background(if (phase >= index) Blood else Line)) }
             }
             Spacer(Modifier.height(26.dp))
-            Text("العقل الرقمي — تحكم واضح، وقرارات موثّقة", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+            Text("ما كان مستحيلاً… كان ينتظر مَن يجرؤ على صنعه.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
         }
         TextButton(onClick = onSkip, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) { Text("تخطي المقدمة", color = Gold) }
     }
