@@ -8,6 +8,10 @@ import android.util.Log
 class NoetraxNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName == packageName) return
+        val allowedPackages = getSharedPreferences("noetrax_preferences", MODE_PRIVATE)
+            .getStringSet("allowed_notification_packages", emptySet())
+            ?.toSet().orEmpty()
+        if (sbn.packageName !in allowedPackages) return
         try {
             val extras = sbn.notification.extras
             val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
