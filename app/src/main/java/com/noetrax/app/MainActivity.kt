@@ -1,6 +1,10 @@
 package com.noetrax.app
 
 import android.os.Bundle
+import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -48,17 +52,22 @@ private fun NoetraxApp() {
     var intro by remember { mutableStateOf(true) }
     var page by remember { mutableStateOf("الرئيسية") }
     var emergencyStopped by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { delay(15000); intro = false }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("noetrax_preferences", Context.MODE_PRIVATE) }
+    var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sound_enabled", true)) }
+    var soundVolume by remember { mutableFloatStateOf(prefs.getInt("sound_volume", 80).toFloat()) }
+    var replayIntro by remember { mutableStateOf(prefs.getBoolean("replay_intro", false)) }
+    LaunchedEffect(Unit) { if (!replayIntro && prefs.getBoolean("intro_seen", false)) intro = false else { delay(15000); intro = false; prefs.edit().putBoolean("intro_seen", true).apply() } }
     BackHandler(enabled = page != "الرئيسية" || intro) { if (intro) intro = false else page = "الرئيسية" }
     Box(Modifier.fillMaxSize().background(Void)) {
-        if (intro) Awakening(onSkip = { intro = false }) else Column(Modifier.fillMaxSize()) {
+        if (intro) Awakening(soundEnabled, soundVolume.toInt(), onSkip = { intro = false }) else Column(Modifier.fillMaxSize()) {
             TopBar(onHome = { page = "الرئيسية" })
             if (emergencyStopped) Surface(color = Color(0xFF45131A), modifier = Modifier.fillMaxWidth()) {
                 Text("الإيقاف الطارئ مفعّل — لا توجد عمليات آلية محلية قيد التشغيل", color = Color.White, modifier = Modifier.padding(12.dp), textAlign = TextAlign.Center, fontSize = 12.sp)
             }
             when (page) {
                 "الرئيسية" -> Dashboard(emergencyStopped, { emergencyStopped = !emergencyStopped }, { page = it })
-                "الإعدادات" -> SettingsScreen { intro = true }
+                "الإعدادات" -> SettingsScreen(soundEnabled, { soundEnabled = it; prefs.edit().putBoolean("sound_enabled", it).apply() }, soundVolume, { soundVolume = it; prefs.edit().putInt("sound_volume", it.toInt()).apply() }, replayIntro, { replayIntro = it; prefs.edit().putBoolean("replay_intro", it).apply() }, { intro = true })
                 else -> ModuleScreen(page) { page = "الرئيسية" }
             }
         }
@@ -77,9 +86,11 @@ private fun TopBar(onHome: () -> Unit) {
 }
 
 @Composable
-private fun Awakening(onSkip: () -> Unit) {
+private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Unit) {
     var phase by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { repeat(5) { delay(2200); phase++ } }
+    val tone = remember { ToneGenerator(AudioManager.STREAM_MUSIC, soundVolume.coerceIn(0, 100)) }
+    DisposableEffect(tone) { onDispose { tone.release() } }
+    LaunchedEffect(soundEnabled, soundVolume) { if (soundEnabled) tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 260); repeat(5) { index -> delay(2200); phase++; if (soundEnabled) tone.startTone(if (index % 2 == 0) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP, 220) } }
     Box(Modifier.fillMaxSize().background(Void), contentAlignment = Alignment.Center) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Box(Modifier.fillMaxWidth().height(300.dp).background(Color(0xFF10131B), RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
@@ -153,16 +164,14 @@ private fun ModuleScreen(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SettingsScreen(onIntro: () -> Unit) {
+private fun SettingsScreen(sound: Boolean, onSound: (Boolean) -> Unit, volume: Float, onVolume: (Float) -> Unit, repeatIntro: Boolean, onRepeat: (Boolean) -> Unit, onIntro: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("الإعدادات", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("الصوت السينمائي", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text("المؤثرات الصوتية الأصلية لم تُدمج بعد؛ لذلك لا يوجد زر كتم أو مستوى صوت غير فعّال في هذه النسخة.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-            }
-        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("أصوات الاستيقاظ الإلكترونية", color = Color.White); Switch(checked = sound, onCheckedChange = onSound) }
+        Text("مستوى صوت المؤثرات: " + volume.toInt() + "%", color = Muted)
+        Slider(value = volume, onValueChange = onVolume, valueRange = 0f..100f, enabled = sound)
+        Text("المؤثرات الحالية نغمات إلكترونية مولّدة من Android، وليست المؤثرات السينمائية الأصلية النهائية.", color = Muted, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("عرض المقدمة عند كل فتح", color = Color.White); Switch(checked = repeatIntro, onCheckedChange = onRepeat) }
         OutlinedButton(onClick = onIntro, modifier = Modifier.fillMaxWidth()) { Text("معاينة شاشة الاستيقاظ") }
-        Text("خيارات التشغيل التلقائي وحفظ التفضيلات ستُفعّل عند إضافة التخزين المحلي واختبار دورة تشغيل التطبيق.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
     }
 }
