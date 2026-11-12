@@ -91,7 +91,7 @@ private fun NoetraxApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("noetrax_preferences", Context.MODE_PRIVATE) }
     var page by remember { mutableStateOf("الرئيسية") }
-    var intro by remember { mutableStateOf(!prefs.getBoolean("intro_seen", false)) }
+    var intro by remember { mutableStateOf(!prefs.getBoolean("intro_seen", false) || prefs.getBoolean("replay_intro", false)) }
     var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sound_enabled", true)) }
     var soundVolume by remember { mutableFloatStateOf(prefs.getInt("sound_volume", 80).toFloat()) }
     var repeatIntro by remember { mutableStateOf(prefs.getBoolean("replay_intro", false)) }
@@ -446,7 +446,7 @@ private fun SettingsScreen(sound: Boolean, onSound: (Boolean) -> Unit, volume: F
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("صوت المقدمة", color = Color.White); Switch(checked = sound, onCheckedChange = onSound) }
-                Text("مستوى صوت المؤثرات: " + soundVolumeText(sound, onVolume, volume), color = Muted, fontSize = 11.sp)
+                Text("مستوى صوت المؤثرات: " + volume.toInt() + "%", color = Muted, fontSize = 11.sp)
                 Slider(value = volume, onValueChange = onVolume, valueRange = 0f..100f, enabled = sound)
                 HorizontalDivider(color = Line)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("عرض المقدمة عند كل فتح", color = Color.White); Switch(checked = repeatIntro, onCheckedChange = onRepeat) }
@@ -457,4 +457,3 @@ private fun SettingsScreen(sound: Boolean, onSound: (Boolean) -> Unit, volume: F
     }
 }
 
-private fun soundVolumeText(enabled: Boolean, onVolume: (Float) -> Unit, volume: Float): String = if (enabled) volume.toInt().toString() + "%" else "متوقف"
