@@ -1,59 +1,23 @@
 package com.noetrax.app
 
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,194 +25,145 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 private val Void = Color(0xFF08090D)
-private val Panel = Color(0xFF141720)
+private val Panel = Color(0xFF151923)
 private val Blood = Color(0xFFE5172B)
 private val Gold = Color(0xFFD8B66A)
-private val Ice = Color(0xFF68B8FF)
-private val Mint = Color(0xFF5DD6A2)
+private val Blue = Color(0xFF68B8FF)
+private val Green = Color(0xFF5DD6A2)
+private val Muted = Color(0xFF9AA3B2)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(8, 9, 13)
         window.navigationBarColor = android.graphics.Color.rgb(8, 9, 13)
-        setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = Void) {
-                    NoetraxRoot()
-                }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Void, surface = Panel)) { NoetraxApp() } }
+    }
+}
+
+private val destinations = listOf("التطبيقات المتصلة", "إضافة تطبيق", "الرسائل والطلبات", "التحويلات والتجديدات", "العمليات المعلقة", "سجل العمليات", "الأمان والصلاحيات", "الأخطاء والتنبيهات", "الإعدادات")
+
+@Composable
+private fun NoetraxApp() {
+    var intro by remember { mutableStateOf(true) }
+    var page by remember { mutableStateOf("الرئيسية") }
+    var emergencyStopped by remember { mutableStateOf(false) }
+    var soundEnabled by remember { mutableStateOf(true) }
+    var introEveryTime by remember { mutableStateOf(false) }
+    var volume by remember { mutableFloatStateOf(0.85f) }
+    LaunchedEffect(Unit) { delay(15000); intro = false }
+    BackHandler(enabled = page != "الرئيسية" || intro) { if (intro) intro = false else page = "الرئيسية" }
+    Box(Modifier.fillMaxSize().background(Void)) {
+        if (intro) Awakening(onSkip = { intro = false }) else Column(Modifier.fillMaxSize()) {
+            TopBar(onHome = { page = "الرئيسية" })
+            if (emergencyStopped) Surface(color = Color(0xFF45131A), modifier = Modifier.fillMaxWidth()) {
+                Text("الإيقاف الطارئ مفعّل — لا توجد عمليات آلية محلية قيد التشغيل", color = Color.White, modifier = Modifier.padding(12.dp), textAlign = TextAlign.Center, fontSize = 12.sp)
+            }
+            when (page) {
+                "الرئيسية" -> Dashboard(emergencyStopped, { emergencyStopped = !emergencyStopped }, { page = it })
+                "الإعدادات" -> SettingsScreen(soundEnabled, { soundEnabled = it }, introEveryTime, { introEveryTime = it }, volume, { volume = it }, { intro = true })
+                else -> ModuleScreen(page) { page = "الرئيسية" }
             }
         }
     }
 }
 
 @Composable
-private fun NoetraxRoot() {
-    var showIntro by remember { mutableStateOf(true) }
-    var selectedTab by remember { mutableStateOf("الرئيسية") }
-
-    LaunchedEffect(Unit) {
-        delay(4200)
-        showIntro = false
-    }
-
-    Box(Modifier.fillMaxSize()) {
-        Dashboard(selectedTab = selectedTab, onSelect = { selectedTab = it })
-        AnimatedVisibility(
-            visible = showIntro,
-            enter = fadeIn(tween(350)),
-            exit = fadeOut(tween(700))
-        ) {
-            AwakeningScreen(onSkip = { showIntro = false })
+private fun TopBar(onHome: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Column {
+            Text("NOETRAX", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            Text("BEYOND INTELLIGENCE · BEYOND LIMITS", color = Gold, fontSize = 9.sp, letterSpacing = 1.sp)
         }
+        IconButton(onClick = onHome) { Icon(Icons.Default.Home, contentDescription = "الرئيسية", tint = Gold) }
     }
 }
 
 @Composable
-private fun AwakeningScreen(onSkip: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "awakening")
-    val pulse by transition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(950, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse"
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF090A10), Color(0xFF180B12), Void)))
-            .clickable { onSkip() },
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(Modifier.size(270.dp)) {
-            val center = this.center
-            for (i in 0..4) {
-                drawCircle(
-                    color = Blood.copy(alpha = 0.13f - i * 0.018f),
-                    radius = size.minDimension * (0.27f + i * 0.085f),
-                    center = center,
-                    style = Stroke(width = 1.2.dp.toPx())
-                )
-            }
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Blood.copy(alpha = 0.30f), Color.Transparent),
-                    center = center,
-                    radius = size.minDimension * 0.43f
-                ),
-                radius = size.minDimension * 0.43f,
-                center = center
-            )
-            val points = listOf(
-                0.5f to 0.12f, 0.25f to 0.32f, 0.75f to 0.32f,
-                0.18f to 0.60f, 0.82f to 0.60f, 0.5f to 0.86f
-            )
-            points.forEachIndexed { index, point ->
-                val p = androidx.compose.ui.geometry.Offset(size.width * point.first, size.height * point.second)
-                drawCircle(Blood.copy(alpha = 0.75f), radius = 4.dp.toPx(), center = p)
-                if (index > 0) {
-                    val previous = points[index - 1]
-                    drawLine(
-                        Blood.copy(alpha = 0.36f),
-                        androidx.compose.ui.geometry.Offset(size.width * previous.first, size.height * previous.second),
-                        p,
-                        strokeWidth = 1.5.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
+private fun Awakening(onSkip: () -> Unit) {
+    var phase by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { repeat(5) { delay(2200); phase++ } }
+    Box(Modifier.fillMaxSize().background(Void), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Box(Modifier.fillMaxWidth().height(300.dp).background(Color(0xFF10131B), RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("N", color = Gold, fontSize = 92.sp, fontWeight = FontWeight.Black)
+                    Text(if (phase < 2) "SYSTEM STANDBY" else if (phase < 4) "NEURAL NETWORK ONLINE" else "NOETRAX AWAKENED", color = Blood, fontSize = 12.sp, letterSpacing = 2.sp)
+                    Text("●  ●  ●", color = if (phase >= 3) Blood else Muted, fontSize = 24.sp)
                 }
             }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("N", color = Gold, fontSize = 68.sp, fontWeight = FontWeight.Black, modifier = Modifier.scale(pulse))
-            Spacer(Modifier.height(12.dp))
-            Text("NOETRAX", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp)
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "BEYOND INTELLIGENCE · BEYOND LIMITS",
-                color = Gold,
-                fontSize = 10.sp,
-                letterSpacing = 1.5.sp,
-                textAlign = TextAlign.Center
-            )
             Spacer(Modifier.height(26.dp))
-            Text("ما كان مستحيلاً… كان ينتظر مَن يجرؤ على صنعه.", color = Color.LightGray, fontSize = 13.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(42.dp))
-            Text("اضغط للمتابعة", color = Color.Gray, fontSize = 12.sp)
+            Text("NOETRAX", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+            Text("BEYOND INTELLIGENCE · BEYOND LIMITS", color = Gold, fontSize = 10.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(24.dp))
+            Text("ما كان مستحيلاً… كان ينتظر مَن يجرؤ على صنعه.", color = Color.White, fontSize = 17.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(10.dp))
+            Text("العقل الرقمي الخارق", color = Gold, fontSize = 14.sp)
         }
-        Text(
-            "تخطي",
-            color = Color.White.copy(alpha = 0.72f),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp).clickable { onSkip() }
-        )
+        TextButton(onClick = onSkip, modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp)) { Text("تخطي", color = Color.White) }
     }
 }
 
 @Composable
-private fun Dashboard(selectedTab: String, onSelect: (String) -> Unit) {
-    Column(
-        Modifier.fillMaxSize().background(Void).padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Column {
-                Text("NOETRAX", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                Text("العقل الرقمي الخارق", color = Gold, fontSize = 12.sp)
-            }
-            Box(Modifier.size(42.dp).border(1.dp, Gold.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Security, contentDescription = "الأمان", tint = Gold)
-            }
-        }
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Panel),
-            shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Dashboard(stopped: Boolean, onStop: () -> Unit, onOpen: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("مركز القيادة", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(9.dp).background(Mint, CircleShape))
-                    Text(" النظام جاهز محلياً", color = Mint, fontSize = 12.sp)
+                    Box(Modifier.size(9.dp).background(if (stopped) Blood else Gold, CircleShape))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (stopped) "الإيقاف الطارئ مفعّل" else "العقل الرقمي — الوضع المحلي", color = if (stopped) Blood else Gold, fontWeight = FontWeight.Bold)
                 }
-                Text("مرحباً بك في NOETRAX", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text("لوحة التحكم المركزية — المرحلة التأسيسية", color = Color.LightGray, fontSize = 12.sp)
+                Text("لا توجد تكاملات خارجية موصولة حالياً", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("هذه الحالة تعكس نسخة التطبيق الحالية فقط. لا يتم استقبال رسائل أو تنفيذ تحويلات أو تجديد اشتراكات دون إعداد وربط موثوق.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
             }
         }
-
-        Text("مركز التحكم", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        val items = listOf(
-            Triple("التطبيقات المتصلة", "إدارة الربط والصلاحيات", Icons.Default.Apps),
-            Triple("العمليات والسجل", "متابعة الأحداث والطلبات", Icons.Default.History),
-            Triple("الأمان والحماية", "إعدادات الخصوصية والحماية", Icons.Default.Security),
-            Triple("الإعدادات", "الصوت والمظهر والتفضيلات", Icons.Default.Settings)
-        )
-        items.forEach { item ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Panel),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().clickable { onSelect(item.first) }
-            ) {
+        Button(onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = if (stopped) Green else Blood), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+            Icon(Icons.Default.PowerSettingsNew, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(if (stopped) "إلغاء الإيقاف الطارئ المحلي" else "إيقاف طارئ")
+        }
+        Text("الوحدات", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        destinations.forEachIndexed { index, name ->
+            Card(modifier = Modifier.fillMaxWidth().clickable { onOpen(name) }, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(15.dp)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(item.third, contentDescription = null, tint = if (selectedTab == item.first) Gold else Ice, modifier = Modifier.size(27.dp))
-                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                        Text(item.first, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(item.second, color = Color.Gray, fontSize = 11.sp)
+                    Icon(when(index) { 0 -> Icons.Default.Apps; 1 -> Icons.Default.AddCircle; 2 -> Icons.Default.Markunread; 3 -> Icons.Default.Payments; 4 -> Icons.Default.PendingActions; 5 -> Icons.Default.History; 6 -> Icons.Default.Security; 7 -> Icons.Default.Warning; else -> Icons.Default.Settings }, contentDescription = null, tint = if (index == 7) Blood else Blue)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(if (index == 8) "الصوت والمقدمة والتفضيلات المحلية" else "واجهة الحالة — التكامل غير موصول", color = Muted, fontSize = 11.sp)
                     }
-                    Text("‹", color = Gold, fontSize = 24.sp)
+                    Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = Gold)
                 }
             }
         }
+        Spacer(Modifier.height(12.dp))
+    }
+}
 
-        Spacer(Modifier.weight(1f))
-        Text(
-            if (selectedTab == "الرئيسية") "BEYOND INTELLIGENCE · BEYOND LIMITS" else selectedTab,
-            color = Gold.copy(alpha = 0.75f),
-            fontSize = 10.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
+@Composable
+private fun ModuleScreen(title: String, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        TextButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null); Text("رجوع") }
+        Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("غير موصول حالياً", color = Gold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("هذه الشاشة لا تدّعي وجود اتصال أو بيانات فعلية. يلزم إعداد التكامل الرسمي والصلاحيات والخادم قبل تفعيل وظائف هذه الوحدة.", color = Muted, fontSize = 13.sp, lineHeight = 21.sp)
+                Text("لن يتم تنفيذ أي إجراء مالي أو إرسال رسالة من هذه الشاشة في وضعها الحالي.", color = Color.White, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(sound: Boolean, onSound: (Boolean) -> Unit, everyTime: Boolean, onEveryTime: (Boolean) -> Unit, volume: Float, onVolume: (Float) -> Unit, onIntro: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Text("الإعدادات", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("تفعيل أصوات الواجهة", color = Color.White); Switch(checked = sound, onCheckedChange = onSound) }
+        Text("مستوى صوت المؤثرات: " + (volume * 100).toInt() + "%", color = Muted)
+        Slider(value = volume, onValueChange = onVolume, enabled = sound, colors = SliderDefaults.colors(thumbColor = Gold, activeTrackColor = Blood))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("عرض المقدمة عند كل فتح", color = Color.White); Switch(checked = everyTime, onCheckedChange = onEveryTime) }
+        OutlinedButton(onClick = onIntro, modifier = Modifier.fillMaxWidth()) { Text("معاينة شاشة الاستيقاظ") }
+        Text("إعدادات الصوت والمقدمة محلية في هذه النسخة، ولا يوجد ملف مؤثرات صوتية سينمائية مدمج بعد.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
     }
 }
