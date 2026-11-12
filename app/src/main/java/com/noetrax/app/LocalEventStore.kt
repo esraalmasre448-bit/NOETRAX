@@ -11,8 +11,13 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 object LocalEventStore {
+    private val _revision = MutableStateFlow(0L)
+    val revision: StateFlow<Long> get() = _revision
+
     private const val PREFS = "noetrax_secure_events"
     private const val DATA = "encrypted_events"
     private const val KEY_ALIAS = "noetrax_events_aes_v1"
@@ -41,6 +46,7 @@ object LocalEventStore {
         val packed = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
             Base64.encodeToString(encrypted, Base64.NO_WRAP)
         prefs.edit().putString(DATA, packed).apply()
+        _revision.value = _revision.value + 1L
     }
 
     @Synchronized fun read(context: Context): JSONArray {
@@ -56,7 +62,8 @@ object LocalEventStore {
         } catch (_: Exception) { JSONArray() }
     }
 
-    fun clear(context: Context) {
+    @Synchronized fun clear(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(DATA).apply()
+        _revision.value = _revision.value + 1L
     }
 }
