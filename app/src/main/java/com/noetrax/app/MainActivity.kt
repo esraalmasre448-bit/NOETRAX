@@ -58,6 +58,13 @@ private val Muted = Color(0xFF9AA4B5)
 private val Line = Color(0xFF2A303D)
 
 class MainActivity : ComponentActivity() {
+    private var resumeVersion by mutableIntStateOf(0)
+
+    override fun onResume() {
+        super.onResume()
+        resumeVersion++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(5, 6, 9)
@@ -65,7 +72,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = Blood, background = Void, surface = Panel)) {
-                    NoetraxApp()
+                    NoetraxApp(resumeVersion)
                 }
             }
         }
@@ -87,7 +94,7 @@ private val modules = listOf(
 )
 
 @Composable
-private fun NoetraxApp() {
+private fun NoetraxApp(permissionVersion: Int) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("noetrax_preferences", Context.MODE_PRIVATE) }
     var page by remember { mutableStateOf("الرئيسية") }
@@ -119,12 +126,12 @@ private fun NoetraxApp() {
                     }
                 }
                 when (page) {
-                    "الرئيسية" -> Dashboard(emergencyStopped, { emergencyStopped = !emergencyStopped }, { page = it })
-                    "التطبيقات المتصلة" -> ConnectedAppsScreen { page = "الرئيسية" }
-                    "الرسائل والإشعارات" -> NotificationCenterScreen { page = "الرئيسية" }
+                    "الرئيسية" -> Dashboard(permissionVersion, emergencyStopped, { emergencyStopped = !emergencyStopped }, { page = it })
+                    "التطبيقات المتصلة" -> ConnectedAppsScreen(permissionVersion) { page = "الرئيسية" }
+                    "الرسائل والإشعارات" -> NotificationCenterScreen(permissionVersion) { page = "الرئيسية" }
                     "الإعدادات" -> SettingsScreen(soundEnabled, { soundEnabled = it; prefs.edit().putBoolean("sound_enabled", it).apply() }, soundVolume, { soundVolume = it; prefs.edit().putInt("sound_volume", it.toInt()).apply() }, repeatIntro, { repeatIntro = it; prefs.edit().putBoolean("replay_intro", it).apply() }, { intro = true })
-                    "الأمان والصلاحيات" -> PermissionScreen { page = "الرئيسية" }
-                    "سجل النشاط" -> NotificationCenterScreen { page = "الرئيسية" }
+                    "الأمان والصلاحيات" -> PermissionScreen(permissionVersion) { page = "الرئيسية" }
+                    "سجل النشاط" -> NotificationCenterScreen(permissionVersion) { page = "الرئيسية" }
                     else -> ModuleScreen(page) { page = "الرئيسية" }
                 }
             }
@@ -150,7 +157,7 @@ private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Uni
     val transition = rememberInfiniteTransition(label = "awakening")
     val pulse by transition.animateFloat(initialValue = 0.88f, targetValue = 1.12f, animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
     val ring by transition.animateFloat(initialValue = 0.72f, targetValue = 1.18f, animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "ring")
-    val tone = remember { ToneGenerator(AudioManager.STREAM_MUSIC, soundVolume.coerceIn(0, 100)) }
+    val tone = remember(soundVolume) { ToneGenerator(AudioManager.STREAM_MUSIC, soundVolume.coerceIn(0, 100)) }
     DisposableEffect(tone) { onDispose { tone.release() } }
     LaunchedEffect(Unit) {
         if (soundEnabled) tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 350)
@@ -203,7 +210,7 @@ private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Uni
 }
 
 @Composable
-private fun Dashboard(stopped: Boolean, onStop: () -> Unit, onOpen: (String) -> Unit) {
+private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Unit, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(context.packageName) == true
     val revision by LocalEventStore.revision.collectAsState()
@@ -316,7 +323,7 @@ private fun ModuleScreen(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ConnectedAppsScreen(onBack: () -> Unit) {
+private fun ConnectedAppsScreen(permissionVersion: Int, onBack: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("noetrax_preferences", Context.MODE_PRIVATE) }
     val allowed = remember { mutableStateListOf<String>().apply { addAll(prefs.getStringSet("allowed_notification_packages", emptySet())?.toList().orEmpty().sorted()) } }
@@ -379,7 +386,7 @@ private fun ConnectedAppsScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun PermissionScreen(onBack: () -> Unit) {
+private fun PermissionScreen(permissionVersion: Int, onBack: () -> Unit) {
     val context = LocalContext.current
     val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(context.packageName) == true
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -406,7 +413,7 @@ private fun openNotificationSettings(context: Context) {
 }
 
 @Composable
-private fun NotificationCenterScreen(onBack: () -> Unit) {
+private fun NotificationCenterScreen(permissionVersion: Int, onBack: () -> Unit) {
     val context = LocalContext.current
     val revision by LocalEventStore.revision.collectAsState()
     val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(context.packageName) == true
