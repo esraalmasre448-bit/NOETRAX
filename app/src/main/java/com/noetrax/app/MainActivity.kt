@@ -112,6 +112,20 @@ private fun NoetraxApp(permissionVersion: Int) {
     }
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF090B11), Void, Color(0xFF08090D))))) {
+        Canvas(Modifier.fillMaxSize()) {
+            val step = 54.dp.toPx()
+            var x = 0f
+            while (x <= size.width) {
+                drawLine(Color(0xFFB98A3B).copy(alpha = 0.045f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1.dp.toPx())
+                x += step
+            }
+            var y = 0f
+            while (y <= size.height) {
+                drawLine(Color(0xFFB98A3B).copy(alpha = 0.035f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1.dp.toPx())
+                y += step
+            }
+            drawCircle(Color(0xFFE5171F).copy(alpha = 0.06f), radius = size.minDimension * 0.34f, center = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.22f), style = Stroke(width = 1.dp.toPx()))
+        }
         if (intro) {
             Awakening(soundEnabled, soundVolume.toInt()) {
                 intro = false
@@ -140,8 +154,25 @@ private fun NoetraxApp(permissionVersion: Int) {
 }
 
 @Composable
+private fun BrandMark(markSize: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier.size(markSize).clip(RoundedCornerShape(markSize * 0.22f))
+            .background(Brush.linearGradient(listOf(Color(0xFF29151B), Color(0xFF0C1018), Color(0xFF21190F))))
+            .border(1.dp, Gold.copy(alpha = 0.72f), RoundedCornerShape(markSize * 0.22f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text("N", color = Gold, fontSize = (markSize.value * 0.55f).sp, fontWeight = FontWeight.Black, lineHeight = (markSize.value * 0.62f).sp)
+            Box(Modifier.width(markSize * 0.46f).height(2.dp).background(Blood))
+        }
+    }
+}
+
+@Composable
 private fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        BrandMark(44.dp)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("NOETRAX", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
             Text("BEYOND INTELLIGENCE  •  BEYOND LIMITS", color = Gold, fontSize = 8.sp, letterSpacing = 1.1.sp)
@@ -177,12 +208,7 @@ private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Uni
             drawCircle(Gold.copy(alpha = 0.13f), radius = base * 1.2f, center = center, style = Stroke(width = 1.dp.toPx()))
         }
         Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(220.dp).scale(pulse).clip(RoundedCornerShape(42.dp)).background(Brush.linearGradient(listOf(Color(0xFF24131B), Color(0xFF0E1119), Color(0xFF201A12)))).border(1.dp, Gold.copy(alpha = 0.55f), RoundedCornerShape(42.dp)), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("N", color = Gold, fontSize = 112.sp, fontWeight = FontWeight.Black)
-                    Text("N E U R A L   C O R E", color = Muted, fontSize = 8.sp, letterSpacing = 2.sp)
-                }
-            }
+            Box(Modifier.scale(pulse)) { BrandMark(220.dp) }
             Spacer(Modifier.height(38.dp))
             Text("NOETRAX", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
             Text("BEYOND INTELLIGENCE  •  BEYOND LIMITS", color = Gold, fontSize = 9.sp, letterSpacing = 1.sp)
