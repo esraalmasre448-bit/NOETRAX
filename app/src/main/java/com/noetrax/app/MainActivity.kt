@@ -71,6 +71,7 @@ private fun NoetraxApp() {
                 "الرئيسية" -> Dashboard(emergencyStopped, { emergencyStopped = !emergencyStopped }, { page = it })
                 "الإعدادات" -> SettingsScreen(soundEnabled, { soundEnabled = it; prefs.edit().putBoolean("sound_enabled", it).apply() }, soundVolume, { soundVolume = it; prefs.edit().putInt("sound_volume", it.toInt()).apply() }, replayIntro, { replayIntro = it; prefs.edit().putBoolean("replay_intro", it).apply() }, { intro = true })
                 "الرسائل والطلبات" -> NotificationCenterScreen { page = "الرئيسية" }
+                "التطبيقات المتصلة", "إضافة تطبيق" -> ConnectedAppsScreen { page = "الرئيسية" }
                 else -> ModuleScreen(page) { page = "الرئيسية" }
             }
         }
@@ -166,6 +167,70 @@ private fun ModuleScreen(title: String, onBack: () -> Unit) {
     }
 }
 
+
+@Composable
+private fun ConnectedAppsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("noetrax_preferences", Context.MODE_PRIVATE) }
+    val allowed = remember {
+        mutableStateListOf<String>().apply {
+            addAll(prefs.getStringSet("allowed_notification_packages", emptySet())?.toList().orEmpty().sorted())
+        }
+    }
+    var packageInput by remember { mutableStateOf("") }
+    var validationError by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        TextButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null); Text("رجوع") }
+        Text("التطبيقات المتصلة", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("تحكم صريح بمصادر الإشعارات", color = Gold, fontWeight = FontWeight.Bold)
+                Text("لا يحفظ NOETRAX إشعارات أي تطبيق تلقائياً. أضف معرّف الحزمة للتطبيق الذي تسمح له يدوياً. عند ترك القائمة فارغة لن تُحفظ إشعارات التطبيقات.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+                OutlinedTextField(
+                    value = packageInput,
+                    onValueChange = { packageInput = it.trim(); validationError = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("معرّف الحزمة (Package name)") },
+                    placeholder = { Text("مثال: com.example.app") },
+                    singleLine = true
+                )
+                validationError?.let { Text(it, color = Blood, fontSize = 12.sp) }
+                Button(onClick = {
+                    val candidate = packageInput.trim()
+                    val valid = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$").matches(candidate)
+                    when {
+                        !valid -> validationError = "اكتب معرّف حزمة صحيحاً مثل com.example.app"
+                        allowed.contains(candidate) -> validationError = "هذا التطبيق موجود مسبقاً"
+                        else -> {
+                            allowed.add(candidate)
+                            prefs.edit().putStringSet("allowed_notification_packages", allowed.toSet()).apply()
+                            packageInput = ""
+                            validationError = null
+                        }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("السماح لهذا التطبيق") }
+                OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("فتح إعدادات صلاحية الوصول للإشعارات")
+                }
+            }
+        }
+        Text("مصادر مسموح بها: " + allowed.size, color = Color.White, fontWeight = FontWeight.Bold)
+        if (allowed.isEmpty()) Text("القائمة فارغة — لا يتم حفظ إشعارات أي تطبيق.", color = Muted)
+        allowed.toList().forEach { packageName ->
+            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Apps, contentDescription = null, tint = Blue)
+                    Spacer(Modifier.width(10.dp))
+                    Text(packageName, color = Color.White, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                    IconButton(onClick = {
+                        allowed.remove(packageName)
+                        prefs.edit().putStringSet("allowed_notification_packages", allowed.toSet()).apply()
+                    }) { Icon(Icons.Default.Delete, contentDescription = "إزالة", tint = Blood) }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun NotificationCenterScreen(onBack: () -> Unit) {
