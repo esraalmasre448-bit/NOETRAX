@@ -48,10 +48,7 @@ private fun NoetraxApp() {
     var intro by remember { mutableStateOf(true) }
     var page by remember { mutableStateOf("الرئيسية") }
     var emergencyStopped by remember { mutableStateOf(false) }
-    var soundEnabled by remember { mutableStateOf(true) }
-    var introEveryTime by remember { mutableStateOf(false) }
-    var volume by remember { mutableFloatStateOf(0.85f) }
-    LaunchedEffect(Unit) { delay(15000); intro = false }
+        LaunchedEffect(Unit) { delay(15000); intro = false }
     BackHandler(enabled = page != "الرئيسية" || intro) { if (intro) intro = false else page = "الرئيسية" }
     Box(Modifier.fillMaxSize().background(Void)) {
         if (intro) Awakening(onSkip = { intro = false }) else Column(Modifier.fillMaxSize()) {
@@ -61,7 +58,7 @@ private fun NoetraxApp() {
             }
             when (page) {
                 "الرئيسية" -> Dashboard(emergencyStopped, { emergencyStopped = !emergencyStopped }, { page = it })
-                "الإعدادات" -> SettingsScreen(soundEnabled, { soundEnabled = it }, introEveryTime, { introEveryTime = it }, volume, { volume = it }, { intro = true })
+                "الإعدادات" -> SettingsScreen { intro = true }
                 else -> ModuleScreen(page) { page = "الرئيسية" }
             }
         }
@@ -156,14 +153,16 @@ private fun ModuleScreen(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SettingsScreen(sound: Boolean, onSound: (Boolean) -> Unit, everyTime: Boolean, onEveryTime: (Boolean) -> Unit, volume: Float, onVolume: (Float) -> Unit, onIntro: () -> Unit) {
+private fun SettingsScreen(onIntro: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("الإعدادات", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("تفعيل أصوات الواجهة", color = Color.White); Switch(checked = sound, onCheckedChange = onSound) }
-        Text("مستوى صوت المؤثرات: " + (volume * 100).toInt() + "%", color = Muted)
-        Slider(value = volume, onValueChange = onVolume, enabled = sound, colors = SliderDefaults.colors(thumbColor = Gold, activeTrackColor = Blood))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("عرض المقدمة عند كل فتح", color = Color.White); Switch(checked = everyTime, onCheckedChange = onEveryTime) }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("الصوت السينمائي", color = Gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("المؤثرات الصوتية الأصلية لم تُدمج بعد؛ لذلك لا يوجد زر كتم أو مستوى صوت غير فعّال في هذه النسخة.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+            }
+        }
         OutlinedButton(onClick = onIntro, modifier = Modifier.fillMaxWidth()) { Text("معاينة شاشة الاستيقاظ") }
-        Text("إعدادات الصوت والمقدمة محلية في هذه النسخة، ولا يوجد ملف مؤثرات صوتية سينمائية مدمج بعد.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+        Text("خيارات التشغيل التلقائي وحفظ التفضيلات ستُفعّل عند إضافة التخزين المحلي واختبار دورة تشغيل التطبيق.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
     }
 }
