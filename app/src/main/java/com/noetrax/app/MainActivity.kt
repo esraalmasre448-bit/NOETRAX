@@ -170,9 +170,9 @@ private fun ModuleScreen(title: String, onBack: () -> Unit) {
 @Composable
 private fun NotificationCenterScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var refresh by remember { mutableIntStateOf(0) }
+    val revision by LocalEventStore.revision.collectAsState()
     val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(context.packageName) == true
-    val events = remember(refresh) { LocalEventStore.read(context) }
+    val events = remember(revision) { LocalEventStore.read(context) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null); Text("رجوع") }
         Text("الرسائل والإشعارات", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -185,7 +185,7 @@ private fun NotificationCenterScreen(onBack: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("عدد الأحداث المحفوظة: " + events.length(), color = Color.White, fontWeight = FontWeight.Bold)
-            TextButton(onClick = { LocalEventStore.clear(context); refresh++ }) { Text("مسح السجل", color = Blood) }
+            TextButton(onClick = { LocalEventStore.clear(context) }) { Text("مسح السجل", color = Blood) }
         }
         if (events.length() == 0) Text("لا توجد إشعارات محفوظة حتى الآن.", color = Muted)
         for (index in events.length() - 1 downTo 0) {
