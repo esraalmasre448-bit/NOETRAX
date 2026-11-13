@@ -91,7 +91,7 @@ private fun FirebaseAccountScreen(auth: FirebaseAuth) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.ic_noetrax_mark),
+                    painter = painterResource(id = R.drawable.ic_noetrax_launcher),
                     contentDescription = "NOETRAX",
                     modifier = Modifier.size(92.dp)
                 )
