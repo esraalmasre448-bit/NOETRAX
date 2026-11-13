@@ -184,55 +184,97 @@ private fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
 }
 
 @Composable
+private fun HologramBrain(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "brain_hologram")
+    val pulse by transition.animateFloat(0.92f, 1.06f, infiniteRepeatable(tween(1250, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "brain_pulse")
+    val spin by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(9000), RepeatMode.Restart), label = "brain_orbit")
+    Canvas(modifier) {
+        val cx = size.width / 2f
+        val cy = size.height * 0.46f
+        val unit = size.minDimension * 0.31f * pulse
+        val glow = Blood.copy(alpha = 0.16f)
+        drawCircle(glow, unit * 1.48f, androidx.compose.ui.geometry.Offset(cx, cy))
+        drawCircle(Color(0xFF5BCBFF).copy(alpha = 0.12f), unit * 1.18f, androidx.compose.ui.geometry.Offset(cx, cy))
+        // Two illuminated hemispheres form a stylized neural core.
+        drawCircle(Color(0xFF55C9FF).copy(alpha = 0.24f), unit * 0.78f, androidx.compose.ui.geometry.Offset(cx - unit * 0.40f, cy), style = Stroke(width = 3.dp.toPx()))
+        drawCircle(Color(0xFFFF3150).copy(alpha = 0.24f), unit * 0.78f, androidx.compose.ui.geometry.Offset(cx + unit * 0.40f, cy), style = Stroke(width = 3.dp.toPx()))
+        drawCircle(Color(0xFF8EDCFF).copy(alpha = 0.85f), unit * 0.58f, androidx.compose.ui.geometry.Offset(cx - unit * 0.40f, cy), style = Stroke(width = 1.4.dp.toPx()))
+        drawCircle(Color(0xFFFF6375).copy(alpha = 0.85f), unit * 0.58f, androidx.compose.ui.geometry.Offset(cx + unit * 0.40f, cy), style = Stroke(width = 1.4.dp.toPx()))
+        val nodes = listOf(
+            -0.78f to -0.28f, -0.52f to -0.66f, -0.18f to -0.82f, 0.18f to -0.82f,
+            0.52f to -0.66f, 0.78f to -0.28f, -0.72f to 0.30f, -0.42f to 0.62f,
+            -0.12f to 0.78f, 0.22f to 0.76f, 0.54f to 0.56f, 0.74f to 0.25f
+        )
+        nodes.forEachIndexed { index, node ->
+            val p = androidx.compose.ui.geometry.Offset(cx + node.first * unit, cy + node.second * unit)
+            val next = nodes[(index + 1) % nodes.size]
+            val q = androidx.compose.ui.geometry.Offset(cx + next.first * unit, cy + next.second * unit)
+            val tint = if (node.first < 0f) Color(0xFF65D7FF) else Color(0xFFFF5368)
+            drawLine(tint.copy(alpha = 0.62f), p, q, strokeWidth = 1.3.dp.toPx())
+            drawCircle(tint, 3.2.dp.toPx(), p)
+        }
+        drawLine(Gold.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(cx, cy - unit * 1.05f), androidx.compose.ui.geometry.Offset(cx, cy + unit * 1.06f), 1.dp.toPx())
+        val orbitRadius = unit * 1.32f
+        val angle = Math.toRadians(spin.toDouble())
+        val orbitPoint = androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * orbitRadius, cy + kotlin.math.sin(angle).toFloat() * orbitRadius * 0.42f)
+        drawCircle(Gold, 4.dp.toPx(), orbitPoint)
+        drawCircle(Blood.copy(alpha = 0.55f), unit * 1.28f, androidx.compose.ui.geometry.Offset(cx, cy), style = Stroke(width = 1.dp.toPx()))
+        drawLine(Gold.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(cx - unit * 0.82f, cy + unit * 1.22f), androidx.compose.ui.geometry.Offset(cx + unit * 0.82f, cy + unit * 1.22f), 2.dp.toPx())
+    }
+}
+
+@Composable
 private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Unit) {
     var phase by remember { mutableIntStateOf(0) }
     val transition = rememberInfiniteTransition(label = "awakening")
-    val pulse by transition.animateFloat(initialValue = 0.88f, targetValue = 1.12f, animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
-    val ring by transition.animateFloat(initialValue = 0.72f, targetValue = 1.18f, animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "ring")
+    val pulse by transition.animateFloat(initialValue = 0.94f, targetValue = 1.04f, animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
     val tone = remember(soundVolume) { ToneGenerator(AudioManager.STREAM_MUSIC, soundVolume.coerceIn(0, 100)) }
     DisposableEffect(tone) { onDispose { tone.release() } }
     LaunchedEffect(Unit) {
         if (soundEnabled) tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 350)
         repeat(6) { i ->
-            delay(2200)
+            delay(1800)
             phase = i + 1
             if (soundEnabled) tone.startTone(if (i % 2 == 0) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP2, 320)
         }
-        delay(1800)
+        delay(1400)
         onSkip()
     }
-    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF281019), Void), radius = 900f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF32101A), Void, Color(0xFF050609)), radius = 1000f)), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f - 30.dp.toPx())
-            val base = size.minDimension * 0.31f
-            drawCircle(Blood.copy(alpha = 0.10f), radius = base * ring, center = center, style = Stroke(width = 2.dp.toPx()))
-            drawCircle(Gold.copy(alpha = 0.13f), radius = base * 1.2f, center = center, style = Stroke(width = 1.dp.toPx()))
+            val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.43f)
+            val radius = size.minDimension * 0.34f
+            drawCircle(Blood.copy(alpha = 0.13f), radius, center, style = Stroke(width = 2.dp.toPx()))
+            drawCircle(Gold.copy(alpha = 0.11f), radius * 1.18f, center, style = Stroke(width = 1.dp.toPx()))
+            drawLine(Blood.copy(alpha = 0.25f), androidx.compose.ui.geometry.Offset(0f, center.y + radius * 1.35f), androidx.compose.ui.geometry.Offset(size.width, center.y + radius * 1.35f), 1.dp.toPx())
         }
-        Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.scale(pulse)) { BrandMark(220.dp) }
-            Spacer(Modifier.height(38.dp))
-            Text("NOETRAX", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
+        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(270.dp).scale(pulse)) { HologramBrain(Modifier.fillMaxSize()) }
+            Spacer(Modifier.height(4.dp))
+            BrandMark(78.dp)
+            Spacer(Modifier.height(18.dp))
+            Text("NOETRAX", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
             Text("BEYOND INTELLIGENCE  •  BEYOND LIMITS", color = Gold, fontSize = 9.sp, letterSpacing = 1.sp)
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(24.dp))
             Text(
                 when (phase) {
-                    0 -> "تهيئة النواة الرقمية"
+                    0 -> "إيقاظ النواة الذكية"
                     1 -> "فحص الأنظمة المحلية"
-                    2 -> "تحميل واجهة القيادة"
+                    2 -> "تهيئة مركز القيادة"
                     3 -> "مزامنة الوحدات المتاحة"
                     4 -> "التحقق من الصلاحيات"
                     else -> "النظام جاهز — بانتظار ربط الخدمات"
                 },
-                color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center
+                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(13.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 repeat(6) { index -> Box(Modifier.size(if (phase >= index) 8.dp else 6.dp).clip(CircleShape).background(if (phase >= index) Blood else Line)) }
             }
-            Spacer(Modifier.height(26.dp))
-            Text("ما كان مستحيلاً… كان ينتظر مَن يجرؤ على صنعه.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(20.dp))
+            Text("ذكاء يتجاوز الحدود", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
         }
-        TextButton(onClick = onSkip, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) { Text("تخطي المقدمة", color = Gold) }
+        TextButton(onClick = onSkip, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) { Text("تخطي المقدمة", color = Gold) }
     }
 }
 
@@ -242,66 +284,78 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
     val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(context.packageName) == true
     val revision by LocalEventStore.revision.collectAsState()
     val eventCount = remember(revision) { LocalEventStore.read(context).length() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("مركز القيادة", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Text("لوحة التحكم المركزية", color = Muted, fontSize = 12.sp)
+                Text("مركز القيادة", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                Text("منظومة NOETRAX الذكية", color = Muted, fontSize = 11.sp)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("LOCAL CORE", color = Gold, fontSize = 9.sp, letterSpacing = 1.5.sp)
-                Text("الإصدار 0.2", color = Muted, fontSize = 10.sp)
+            Surface(color = Color(0xFF211820), shape = RoundedCornerShape(30.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.45f))) {
+                Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).background(if (stopped) Blood else Green, CircleShape))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (stopped) "متوقف" else "نشط محلياً", color = if (stopped) Blood else Green, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Gold.copy(alpha = 0.25f), RoundedCornerShape(24.dp))) {
-            Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF21141B), Panel, Color(0xFF111923)))).padding(18.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(10.dp).background(if (stopped) Blood else Green, CircleShape))
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (stopped) "النظام متوقف محلياً" else "النواة المحلية تعمل", color = if (stopped) Blood else Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("NOETRAX CORE", color = Gold, fontSize = 9.sp, letterSpacing = 1.sp)
-                    }
-                    Text("كل شيء تحت السيطرة.", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text("إدارة المصادر والأحداث والصلاحيات من مكان واحد. لا يتم عرض أي تكامل خارجي على أنه متصل قبل التحقق منه.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(25.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Blood.copy(alpha = 0.55f), RoundedCornerShape(25.dp))) {
+            Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF2B1019), Color(0xFF11131B), Color(0xFF1B1720)))).padding(15.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    HologramBrain(Modifier.fillMaxWidth().height(145.dp))
+                    Text("NOETRAX CORE", color = Gold, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Text("كل شيء تحت السيطرة.", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    Text("مركز موحّد لمراقبة الوحدات والإشعارات والعمليات المحلية.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
                     Button(onClick = onStop, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = if (stopped) Green else Blood), shape = RoundedCornerShape(13.dp)) {
                         Icon(Icons.Default.PowerSettingsNew, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (stopped) "استئناف الحالة المحلية" else "إيقاف طارئ")
+                        Text(if (stopped) "استئناف النظام المحلي" else "إيقاف طارئ")
                     }
                 }
             }
         }
         Text("مؤشرات النظام", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricCard("الإشعارات", eventCount.toString(), Icons.Default.Notifications, Modifier.weight(1f))
             MetricCard("الصلاحية", if (enabled) "مفعّلة" else "مطلوبة", Icons.Default.Security, Modifier.weight(1f), if (enabled) Green else Gold)
             MetricCard("التكاملات", "0 متصل", Icons.Default.Hub, Modifier.weight(1f), Blood)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("وحدات التحكم", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("9 وحدات", color = Muted, fontSize = 10.sp)
+            Text("وحدات NOETRAX", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            Text("9 وحدات", color = Gold, fontSize = 10.sp)
         }
-        modules.forEach { module ->
-            Card(modifier = Modifier.fillMaxWidth().clickable {
-                onOpen(when (module.title) { "التطبيقات المتصلة" -> "التطبيقات المتصلة"; "الرسائل والإشعارات" -> "الرسائل والإشعارات"; "الأمان والصلاحيات" -> "الأمان والصلاحيات"; "سجل النشاط" -> "سجل النشاط"; else -> module.title })
-            }, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp)) {
-                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Panel2), contentAlignment = Alignment.Center) { Icon(module.icon, contentDescription = null, tint = Gold, modifier = Modifier.size(22.dp)) }
-                    Spacer(Modifier.width(13.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(module.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text(module.subtitle, color = Muted, fontSize = 10.sp)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(module.state, color = if (module.state == "محلي") Green else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = Muted)
+        modules.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { module ->
+                    Card(
+                        modifier = Modifier.weight(1f).height(148.dp).clickable {
+                            onOpen(when (module.title) {
+                                "التطبيقات المتصلة" -> "التطبيقات المتصلة"
+                                "الرسائل والإشعارات" -> "الرسائل والإشعارات"
+                                "الأمان والصلاحيات" -> "الأمان والصلاحيات"
+                                "سجل النشاط" -> "سجل النشاط"
+                                else -> module.title
+                            })
+                        }.border(1.dp, Gold.copy(alpha = 0.22f), RoundedCornerShape(19.dp)),
+                        colors = CardDefaults.cardColors(containerColor = Panel),
+                        shape = RoundedCornerShape(19.dp)
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(52.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF3B1721), Color(0xFF11131A)))).border(1.dp, Blood.copy(alpha = 0.7f), CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(module.icon, contentDescription = null, tint = Gold, modifier = Modifier.size(25.dp))
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(module.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1)
+                            Spacer(Modifier.height(3.dp))
+                            Text(module.subtitle, color = Muted, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 13.sp)
+                            Spacer(Modifier.height(5.dp))
+                            Text(module.state, color = if (module.state == "محلي") Green else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
     }
 }
 
