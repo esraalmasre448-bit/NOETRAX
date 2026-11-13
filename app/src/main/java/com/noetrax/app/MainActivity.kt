@@ -166,6 +166,10 @@ private fun BrandMark(markSize: androidx.compose.ui.unit.Dp) {
             Text("N", color = Gold, fontSize = (markSize.value * 0.55f).sp, fontWeight = FontWeight.Black, lineHeight = (markSize.value * 0.62f).sp)
             Box(Modifier.width(markSize * 0.46f).height(2.dp).background(Blood))
         }
+        Canvas(Modifier.matchParentSize()) {
+            drawLine(Blood, androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.73f), androidx.compose.ui.geometry.Offset(size.width * 0.94f, size.height * 0.25f), (markSize.value * 0.026f).dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(Gold, (markSize.value * 0.025f).dp.toPx(), androidx.compose.ui.geometry.Offset(size.width * 0.91f, size.height * 0.27f))
+        }
     }
 }
 
