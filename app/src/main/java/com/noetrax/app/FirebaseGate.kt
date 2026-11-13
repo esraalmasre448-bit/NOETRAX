@@ -1,5 +1,6 @@
 package com.noetrax.app
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -87,8 +89,14 @@ private fun FirebaseAccountScreen(auth: FirebaseAuth) {
                 verticalArrangement = Arrangement.spacedBy(13.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_noetrax_mark),
+                    contentDescription = "NOETRAX",
+                    modifier = Modifier.size(92.dp)
+                )
                 Text("NOETRAX", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                Text("حسابك للوصول إلى مركز القيادة", color = AuthGold, fontSize = 13.sp)
+                Text("BEYOND INTELLIGENCE  •  BEYOND LIMITS", color = AuthGold, fontSize = 8.sp, letterSpacing = 1.sp)
+                Text("حسابك للوصول إلى مركز القيادة", color = AuthMuted, fontSize = 12.sp)
                 Text(
                     if (registerMode) "إنشاء حساب جديد" else "تسجيل الدخول",
                     color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold
