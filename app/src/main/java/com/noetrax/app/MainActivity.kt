@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme(primary = Gold, secondary = Blood, background = Void, surface = Panel)) {
-                    NoetraxApp(resumeVersion)
+                    FirebaseGate { NoetraxApp(resumeVersion) }
                 }
             }
         }
