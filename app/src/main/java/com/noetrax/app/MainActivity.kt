@@ -189,41 +189,110 @@ private fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
 
 @Composable
 private fun HologramBrain(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "brain_hologram")
-    val pulse by transition.animateFloat(0.92f, 1.06f, infiniteRepeatable(tween(1250, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "brain_pulse")
-    val spin by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(9000), RepeatMode.Restart), label = "brain_orbit")
+    val transition = rememberInfiniteTransition(label = "cinematic_neural_core")
+    val pulse by transition.animateFloat(0.94f, 1.055f, infiniteRepeatable(tween(950, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "core_pulse")
+    val travel by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "electron_travel")
+    val orbit by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(14000, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "ring_rotation")
     Canvas(modifier) {
-        val cx = size.width / 2f
-        val cy = size.height * 0.46f
-        val unit = size.minDimension * 0.31f * pulse
-        val glow = Blood.copy(alpha = 0.16f)
-        drawCircle(glow, unit * 1.48f, androidx.compose.ui.geometry.Offset(cx, cy))
-        drawCircle(Color(0xFF5BCBFF).copy(alpha = 0.12f), unit * 1.18f, androidx.compose.ui.geometry.Offset(cx, cy))
-        // Two illuminated hemispheres form a stylized neural core.
-        drawCircle(Color(0xFF55C9FF).copy(alpha = 0.24f), unit * 0.78f, androidx.compose.ui.geometry.Offset(cx - unit * 0.40f, cy), style = Stroke(width = 3.dp.toPx()))
-        drawCircle(Color(0xFFFF3150).copy(alpha = 0.24f), unit * 0.78f, androidx.compose.ui.geometry.Offset(cx + unit * 0.40f, cy), style = Stroke(width = 3.dp.toPx()))
-        drawCircle(Color(0xFF8EDCFF).copy(alpha = 0.85f), unit * 0.58f, androidx.compose.ui.geometry.Offset(cx - unit * 0.40f, cy), style = Stroke(width = 1.4.dp.toPx()))
-        drawCircle(Color(0xFFFF6375).copy(alpha = 0.85f), unit * 0.58f, androidx.compose.ui.geometry.Offset(cx + unit * 0.40f, cy), style = Stroke(width = 1.4.dp.toPx()))
-        val nodes = listOf(
-            -0.78f to -0.28f, -0.52f to -0.66f, -0.18f to -0.82f, 0.18f to -0.82f,
-            0.52f to -0.66f, 0.78f to -0.28f, -0.72f to 0.30f, -0.42f to 0.62f,
-            -0.12f to 0.78f, 0.22f to 0.76f, 0.54f to 0.56f, 0.74f to 0.25f
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+        val cy = h * 0.43f
+        val u = size.minDimension * 0.235f * pulse
+        val red = Color(0xFFFF263F)
+        val hot = Color(0xFFFF7180)
+        val blue = Color(0xFF65CFFF)
+        val gold = Color(0xFFFFD58A)
+        val center = androidx.compose.ui.geometry.Offset(cx, cy)
+
+        // Suspended reactor halo and rotating golden rings.
+        drawCircle(Color(0xFF07111D), u * 2.05f, center)
+        drawCircle(red.copy(alpha = 0.12f), u * 2.1f, center)
+        drawArc(gold.copy(alpha = 0.86f), orbit, 225f, false,
+            androidx.compose.ui.geometry.Offset(cx - u * 2.15f, cy - u * 1.7f).let { androidx.compose.ui.geometry.Rect(it.x, it.y, cx + u * 2.15f, cy + u * 1.7f) },
+            style = Stroke(width = 2.dp.toPx()))
+        drawArc(blue.copy(alpha = 0.6f), -orbit * 0.7f, 115f, false,
+            androidx.compose.ui.geometry.Rect(cx - u * 1.82f, cy - u * 1.45f, cx + u * 1.82f, cy + u * 1.45f),
+            style = Stroke(width = 1.5.dp.toPx()))
+
+        // Neural brain silhouette, built from glowing lobes and folded neural traces.
+        drawCircle(Color(0xFF151A2A), u * 1.12f, center)
+        drawCircle(red.copy(alpha = 0.24f), u * 1.1f, center, style = Stroke(width = 5.dp.toPx()))
+        drawCircle(blue.copy(alpha = 0.30f), u * 0.94f, center, style = Stroke(width = 2.dp.toPx()))
+        val folds = listOf(
+            -0.82f to -0.25f, -0.67f to -0.63f, -0.34f to -0.86f, -0.05f to -0.62f,
+            0.25f to -0.88f, 0.62f to -0.62f, 0.86f to -0.22f, 0.65f to 0.12f,
+            0.82f to 0.43f, 0.43f to 0.68f, 0.12f to 0.88f, -0.22f to 0.76f,
+            -0.57f to 0.61f, -0.84f to 0.25f
         )
-        nodes.forEachIndexed { index, node ->
-            val p = androidx.compose.ui.geometry.Offset(cx + node.first * unit, cy + node.second * unit)
-            val next = nodes[(index + 1) % nodes.size]
-            val q = androidx.compose.ui.geometry.Offset(cx + next.first * unit, cy + next.second * unit)
-            val tint = if (node.first < 0f) Color(0xFF65D7FF) else Color(0xFFFF5368)
-            drawLine(tint.copy(alpha = 0.62f), p, q, strokeWidth = 1.3.dp.toPx())
-            drawCircle(tint, 3.2.dp.toPx(), p)
+        folds.forEachIndexed { i, p ->
+            val q = folds[(i + 1) % folds.size]
+            val a = androidx.compose.ui.geometry.Offset(cx + p.first * u, cy + p.second * u)
+            val b = androidx.compose.ui.geometry.Offset(cx + q.first * u, cy + q.second * u)
+            drawLine(if (i % 2 == 0) hot.copy(alpha = 0.82f) else blue.copy(alpha = 0.72f), a, b, 2.1.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(if (i % 2 == 0) red else blue, 2.8.dp.toPx(), a)
         }
-        drawLine(Gold.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(cx, cy - unit * 1.05f), androidx.compose.ui.geometry.Offset(cx, cy + unit * 1.06f), 1.dp.toPx())
-        val orbitRadius = unit * 1.32f
-        val angle = Math.toRadians(spin.toDouble())
-        val orbitPoint = androidx.compose.ui.geometry.Offset(cx + kotlin.math.cos(angle).toFloat() * orbitRadius, cy + kotlin.math.sin(angle).toFloat() * orbitRadius * 0.42f)
-        drawCircle(Gold, 4.dp.toPx(), orbitPoint)
-        drawCircle(Blood.copy(alpha = 0.55f), unit * 1.28f, androidx.compose.ui.geometry.Offset(cx, cy), style = Stroke(width = 1.dp.toPx()))
-        drawLine(Gold.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(cx - unit * 0.82f, cy + unit * 1.22f), androidx.compose.ui.geometry.Offset(cx + unit * 0.82f, cy + unit * 1.22f), 2.dp.toPx())
+        drawLine(gold.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(cx, cy - u), androidx.compose.ui.geometry.Offset(cx, cy + u), 1.2.dp.toPx())
+
+        // Branching nerves / electrical tendrils streaming outward from the neural core.
+        val branches = listOf(
+            Triple(-0.72f, -0.45f, -1.72f), Triple(-0.9f, -0.05f, -1.95f),
+            Triple(-0.72f, 0.42f, -1.7f), Triple(-0.38f, 0.82f, -1.1f),
+            Triple(0.7f, -0.42f, 1.72f), Triple(0.9f, -0.02f, 1.95f),
+            Triple(0.72f, 0.44f, 1.7f), Triple(0.38f, 0.82f, 1.1f)
+        )
+        branches.forEachIndexed { index, branch ->
+            val sx = cx + branch.first * u
+            val sy = cy + branch.second * u
+            val ex = cx + branch.third * u
+            val ey = cy + (branch.second * 1.8f + if (index % 2 == 0) -0.18f else 0.18f) * u
+            val midX = (sx + ex) * 0.5f
+            val midY = (sy + ey) * 0.5f + (if (index % 2 == 0) -1f else 1f) * u * 0.22f
+            val tint = if (index % 2 == 0) red else blue
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(sx, sy)
+                cubicTo(sx + (ex - sx) * 0.25f, sy - u * 0.35f, midX, midY, ex, ey)
+            }
+            drawPath(path, tint.copy(alpha = 0.22f), style = Stroke(width = 8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            drawPath(path, tint.copy(alpha = 0.95f), style = Stroke(width = 1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            // Fine branching axons.
+            for (twig in 0..2) {
+                val tx = sx + (ex - sx) * (0.42f + twig * 0.16f)
+                val ty = sy + (ey - sy) * (0.42f + twig * 0.16f)
+                val direction = if ((index + twig) % 2 == 0) -1f else 1f
+                drawLine(tint.copy(alpha = 0.8f),
+                    androidx.compose.ui.geometry.Offset(tx, ty),
+                    androidx.compose.ui.geometry.Offset(tx + direction * u * 0.28f, ty - u * (0.24f + twig * 0.08f)),
+                    1.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+            val t = (travel + index * 0.137f) % 1f
+            val exx = sx + (ex - sx) * t
+            val eyy = sy + (ey - sy) * t - kotlin.math.sin(t * Math.PI).toFloat() * u * 0.17f
+            drawCircle(tint.copy(alpha = 0.35f), 9.dp.toPx(), androidx.compose.ui.geometry.Offset(exx, eyy))
+            drawCircle(Color.White, 2.8.dp.toPx(), androidx.compose.ui.geometry.Offset(exx, eyy))
+        }
+
+        // Electrical sparks around the core.
+        for (i in 0 until 18) {
+            val angle = (i * 20.0 + orbit * (if (i % 2 == 0) 1 else -1) * 0.13) * Math.PI / 180.0
+            val radius = u * (1.35f + (i % 3) * 0.2f)
+            val x = cx + kotlin.math.cos(angle).toFloat() * radius
+            val y = cy + kotlin.math.sin(angle).toFloat() * radius * 0.66f
+            val flicker = if ((i % 4) / 4f < travel) 1f else 0.45f
+            drawCircle(if (i % 2 == 0) red.copy(alpha = flicker) else gold.copy(alpha = flicker), (1.8f + (i % 3)) .dp.toPx(), androidx.compose.ui.geometry.Offset(x, y))
+        }
+
+        // Energy beam and reactor platform below the brain.
+        val platformY = h * 0.91f
+        drawLine(red.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(cx, cy + u * 1.5f), androidx.compose.ui.geometry.Offset(cx, platformY), 13.dp.toPx())
+        drawLine(red.copy(alpha = 0.92f), androidx.compose.ui.geometry.Offset(cx, cy + u * 1.4f), androidx.compose.ui.geometry.Offset(cx, platformY), 2.dp.toPx())
+        drawArc(red.copy(alpha = 0.9f), 0f, 360f, false,
+            androidx.compose.ui.geometry.Rect(cx - u * 1.8f, platformY - u * 0.24f, cx + u * 1.8f, platformY + u * 0.24f),
+            style = Stroke(width = 4.dp.toPx()))
+        drawArc(gold.copy(alpha = 0.65f), orbit, 240f, false,
+            androidx.compose.ui.geometry.Rect(cx - u * 1.55f, platformY - u * 0.16f, cx + u * 1.55f, platformY + u * 0.16f),
+            style = Stroke(width = 1.5.dp.toPx()))
+        drawCircle(Color.White.copy(alpha = 0.9f), 4.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, platformY))
     }
 }
 
