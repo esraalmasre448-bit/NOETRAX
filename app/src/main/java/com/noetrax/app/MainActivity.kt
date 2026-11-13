@@ -88,7 +88,7 @@ private val modules = listOf(
     Module("صحتي", "ربط نظام الطريق إلى صحتي", Icons.Default.MedicalServices, "يتطلب API"),
     Module("واتساب", "قنوات واتساب الرسمية", Icons.Default.Chat, "يتطلب API"),
     Module("شام كاش", "مراجعة طلبات الدفع والتجديد", Icons.Default.AccountBalanceWallet, "يتطلب تحقق"),
-    Module("العمليات المعلقة", "مراجعة الإجراءات قبل اعتمادها", Icons.Default.PendingActions, "محلي"),
+    Module("العمليات المعلقة", "طلبات محلية مشفّرة ومراجعتها", Icons.Default.PendingActions, "محلي"),
     Module("سجل النشاط", "الأحداث المحفوظة على الجهاز", Icons.Default.History, "محلي"),
     Module("الأمان والصلاحيات", "حالة وصول الإشعارات والبيانات", Icons.Default.Security, "محلي")
 )
@@ -102,7 +102,7 @@ private fun NoetraxApp(permissionVersion: Int) {
     var soundEnabled by remember { mutableStateOf(prefs.getBoolean("sound_enabled", true)) }
     var soundVolume by remember { mutableFloatStateOf(prefs.getInt("sound_volume", 80).toFloat()) }
     var repeatIntro by remember { mutableStateOf(prefs.getBoolean("replay_intro", false)) }
-    var emergencyStopped by remember { mutableStateOf(false) }
+    var emergencyStopped by remember { mutableStateOf(prefs.getBoolean("emergency_stopped", false)) }
 
     BackHandler(enabled = intro || page != "الرئيسية") {
         if (intro) {
@@ -140,12 +140,13 @@ private fun NoetraxApp(permissionVersion: Int) {
                     }
                 }
                 when (page) {
-                    "الرئيسية" -> Dashboard(permissionVersion, emergencyStopped, { emergencyStopped = !emergencyStopped }, { page = it })
+                    "الرئيسية" -> Dashboard(permissionVersion, emergencyStopped, { emergencyStopped = !emergencyStopped; prefs.edit().putBoolean("emergency_stopped", emergencyStopped).apply() }, { page = it })
                     "التطبيقات المتصلة" -> ConnectedAppsScreen(permissionVersion) { page = "الرئيسية" }
                     "الرسائل والإشعارات" -> NotificationCenterScreen(permissionVersion) { page = "الرئيسية" }
                     "الإعدادات" -> SettingsScreen(soundEnabled, { soundEnabled = it; prefs.edit().putBoolean("sound_enabled", it).apply() }, soundVolume, { soundVolume = it; prefs.edit().putInt("sound_volume", it.toInt()).apply() }, repeatIntro, { repeatIntro = it; prefs.edit().putBoolean("replay_intro", it).apply() }, { intro = true })
                     "الأمان والصلاحيات" -> PermissionScreen(permissionVersion) { page = "الرئيسية" }
                     "سجل النشاط" -> NotificationCenterScreen(permissionVersion) { page = "الرئيسية" }
+                    "العمليات المعلقة" -> PendingOperationsScreen(permissionVersion, emergencyStopped) { page = "الرئيسية" }
                     else -> ModuleScreen(page) { page = "الرئيسية" }
                 }
             }
@@ -330,7 +331,7 @@ private fun ModuleScreen(title: String, onBack: () -> Unit) {
         "صحتي" -> "لا يوجد اتصال بخادم الطريق إلى صحتي حالياً. الربط الحقيقي يحتاج واجهة API موثقة وموافقة مالك النظام ومفاتيح تحفظ على خادم آمن."
         "واتساب" -> "لا يوجد اتصال بواجهة WhatsApp Business Platform. قراءة إشعارات الهاتف لا تعادل تكاملاً رسمياً ولا تسمح بإرسال الرسائل أو الرد عليها."
         "شام كاش" -> "لا توجد واجهة تحقق رسمية موصولة. لا يمكن اعتماد دفعة أو تجديد اشتراك تلقائياً اعتماداً على صورة أو إشعار غير موثّق."
-        "العمليات المعلقة" -> "لا توجد حالياً مهام خارجية واردة إلى النظام. ستظهر هنا العمليات التي يتم استقبالها فعلياً بعد ربط مصدر موثوق."
+        "العمليات المعلقة" -> "طلبات محلية مشفّرة يمكنك إنشاؤها ومراجعتها والموافقة عليها أو رفضها. الموافقة تسجّل قراراً محلياً فقط ولا تنفّذ أي إجراء خارجي."
         else -> "هذه الوحدة تعرض حالتها الفعلية. لا يوجد اتصال خارجي مفعّل لها حالياً."
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
