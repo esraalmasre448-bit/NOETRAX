@@ -452,7 +452,9 @@ private fun SectionHeader(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ModuleScreen(title: String, onBack: () -> Unit) {\n    IntegrationModuleScreen(title, onBack)\n}
+private fun ModuleScreen(title: String, onBack: () -> Unit) {
+    IntegrationModuleScreen(title, onBack)
+}
 
 @Composable
 private fun ConnectedAppsScreen(permissionVersion: Int, onBack: () -> Unit) {
