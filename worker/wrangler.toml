@@ -1,0 +1,8 @@
+name = "noetrax-central"
+main = "src/index.ts"
+compatibility_date = "2026-11-13"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT_ID = "noetrax"
+OWNER_UID = "ZZK2wGHUDmUXDcZlilVbEkeJj5v2"

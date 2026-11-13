@@ -10,3 +10,8 @@ local.properties
 *.jks
 *.keystore
 google-services.json
+
+# Cloudflare Worker
+worker/node_modules/
+worker/dist/
+worker/.wrangler/
