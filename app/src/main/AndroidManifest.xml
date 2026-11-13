@@ -3,7 +3,7 @@
     <application
         android:allowBackup="false"
         android:label="NOETRAX"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/ic_noetrax_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Noetrax">
         <activity
