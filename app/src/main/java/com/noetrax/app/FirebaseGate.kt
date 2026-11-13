@@ -192,6 +192,33 @@ private fun FirebaseAccountScreen(auth: FirebaseAuth) {
                     if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp)
                     else Text(if (registerMode) "إنشاء الحساب" else "دخول", fontWeight = FontWeight.Bold)
                 }
+                if (!registerMode) {
+                    TextButton(
+                        onClick = {
+                            val cleanEmail = email.trim()
+                            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+                                error = "أدخل بريدك الإلكتروني أولاً لإرسال رابط الاستعادة."
+                                message = null
+                            } else {
+                                busy = true
+                                error = null
+                                message = null
+                                auth.sendPasswordResetEmail(cleanEmail)
+                                    .addOnCompleteListener { result ->
+                                        busy = false
+                                        if (result.isSuccessful) {
+                                            message = "إذا كان البريد مسجلاً، سيصلك رابط إعادة تعيين كلمة المرور."
+                                        } else {
+                                            error = "تعذّر إرسال رابط الاستعادة. تحقق من الاتصال وحاول مجدداً."
+                                        }
+                                    }
+                            }
+                        },
+                        enabled = !busy
+                    ) {
+                        Text("نسيت كلمة المرور؟ إرسال رابط الاستعادة", color = AuthGold)
+                    }
+                }
                 TextButton(
                     onClick = {
                         registerMode = !registerMode
