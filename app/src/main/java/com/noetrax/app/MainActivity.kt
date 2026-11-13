@@ -209,11 +209,11 @@ private fun HologramBrain(modifier: Modifier = Modifier) {
         drawCircle(Color(0xFF07111D), u * 2.05f, center)
         drawCircle(red.copy(alpha = 0.12f), u * 2.1f, center)
         drawArc(gold.copy(alpha = 0.86f), orbit, 225f, false,
-            androidx.compose.ui.geometry.Offset(cx - u * 2.15f, cy - u * 1.7f).let { androidx.compose.ui.geometry.Rect(it.x, it.y, cx + u * 2.15f, cy + u * 1.7f) },
-            style = Stroke(width = 2.dp.toPx()))
+            androidx.compose.ui.geometry.Offset(cx - u * 2.15f, cy - u * 1.7f),
+            androidx.compose.ui.geometry.Size(u * 4.3f, u * 3.4f), style = Stroke(width = 2.dp.toPx()))
         drawArc(blue.copy(alpha = 0.6f), -orbit * 0.7f, 115f, false,
-            androidx.compose.ui.geometry.Rect(cx - u * 1.82f, cy - u * 1.45f, cx + u * 1.82f, cy + u * 1.45f),
-            style = Stroke(width = 1.5.dp.toPx()))
+            androidx.compose.ui.geometry.Offset(cx - u * 1.82f, cy - u * 1.45f),
+            androidx.compose.ui.geometry.Size(u * 3.64f, u * 2.9f), style = Stroke(width = 1.5.dp.toPx()))
 
         // Neural brain silhouette, built from glowing lobes and folded neural traces.
         drawCircle(Color(0xFF151A2A), u * 1.12f, center)
@@ -287,11 +287,11 @@ private fun HologramBrain(modifier: Modifier = Modifier) {
         drawLine(red.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(cx, cy + u * 1.5f), androidx.compose.ui.geometry.Offset(cx, platformY), 13.dp.toPx())
         drawLine(red.copy(alpha = 0.92f), androidx.compose.ui.geometry.Offset(cx, cy + u * 1.4f), androidx.compose.ui.geometry.Offset(cx, platformY), 2.dp.toPx())
         drawArc(red.copy(alpha = 0.9f), 0f, 360f, false,
-            androidx.compose.ui.geometry.Rect(cx - u * 1.8f, platformY - u * 0.24f, cx + u * 1.8f, platformY + u * 0.24f),
-            style = Stroke(width = 4.dp.toPx()))
+            androidx.compose.ui.geometry.Offset(cx - u * 1.8f, platformY - u * 0.24f),
+            androidx.compose.ui.geometry.Size(u * 3.6f, u * 0.48f), style = Stroke(width = 4.dp.toPx()))
         drawArc(gold.copy(alpha = 0.65f), orbit, 240f, false,
-            androidx.compose.ui.geometry.Rect(cx - u * 1.55f, platformY - u * 0.16f, cx + u * 1.55f, platformY + u * 0.16f),
-            style = Stroke(width = 1.5.dp.toPx()))
+            androidx.compose.ui.geometry.Offset(cx - u * 1.55f, platformY - u * 0.16f),
+            androidx.compose.ui.geometry.Size(u * 3.1f, u * 0.32f), style = Stroke(width = 1.5.dp.toPx()))
         drawCircle(Color.White.copy(alpha = 0.9f), 4.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, platformY))
     }
 }
