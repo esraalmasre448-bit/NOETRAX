@@ -1,25 +1,31 @@
 # NOETRAX Central Server
 
-This Firebase Cloud Functions v2 service is the trusted server boundary for NOETRAX.
+The central server runs on Cloudflare Workers so the project can start without enabling Firebase Blaze billing.
 
 ## Current endpoints
 
-- `getServerStatus`: authenticated owner-only status response. It explicitly reports external integrations as disabled until each provider is configured and tested.
-- `recordOwnerEvent`: records a small allowlisted owner diagnostic event in Firestore using the Admin SDK.
+- `GET /health`: public liveness check. It does not expose account information.
+- `GET /v1/status`: requires a Firebase Authentication ID token and allows only the configured owner UID. It reports AI, WhatsApp Business, Sehati, and Sham Cash as disabled until each integration is configured and tested.
 
-Both endpoints require a Firebase Authentication ID token and enforce the fixed owner UID in server code. Firestore client rules remain deny-all; the Admin SDK writes server-side audit events without opening client access.
+The Worker verifies Firebase ID tokens against Google's published Secure Token signing keys. No Firebase service-account key is stored in the app or repository. Firestore client rules remain unchanged and deny access unless separately configured.
 
-## Deploy
+## Configure and deploy
 
-1. Confirm the Firebase project `noetrax` is on the Blaze plan. Cloud Functions deployment requires a billing-enabled project.
-2. Install Node.js 20 and Firebase CLI.
-3. From the repository root run `npm --prefix functions install`.
-4. Authenticate with `firebase login` and run `firebase use noetrax`.
-5. Run `npm --prefix functions run build`.
-6. Deploy only the functions with `firebase deploy --only functions`.
+1. Create/sign in to a Cloudflare account and open Workers & Pages.
+2. Add GitHub repository `esraalmasre448-bit/NOETRAX` as a Worker build source, or configure GitHub Actions deployment after adding the two repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in GitHub Settings > Secrets and variables > Actions.
+3. Set the Worker root directory to `worker`, build command to `npm install && npm run check`, and deploy command to `npx wrangler deploy`.
+4. The Worker configuration in `wrangler.toml` supplies the Firebase project ID and owner UID as non-secret identifiers.
+5. After the first successful deployment, copy the Worker URL and configure the Android app endpoint. Do not paste API tokens or passwords into chat, source code, or the APK.
 
-Do not commit service-account JSON, provider API keys, or local `.env*` files. Add provider credentials later using Firebase Secret Manager and access them only from server functions.
+## Security and current limitations
+
+- The Worker validates token signature, issuer, audience, expiry, and owner UID.
+- Only the owner account is accepted.
+- No external integration is reported active without real credentials and end-to-end verification.
+- Persistent audit storage is intentionally not enabled yet; it will be added only after choosing a free storage binding and validating its access controls.
+- Firestore rules are not opened by this change.
+- Cloudflare deployment is not performed by CI unless deployment credentials are configured securely.
 
 ## Not enabled yet
 
-AI, WhatsApp Business Cloud API, Sehati API, and Sham Cash API are deliberately disabled. Do not mark them active until credentials, provider authorization, and end-to-end tests are complete.
+AI, WhatsApp Business Cloud API, Sehati API, and Sham Cash API remain disabled.
