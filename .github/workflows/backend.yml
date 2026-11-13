@@ -1,19 +1,15 @@
-name: NOETRAX Backend CI
+name: NOETRAX Central Server CI
 
 on:
   push:
     branches: [ "main" ]
     paths:
-      - "functions/**"
-      - "firebase.json"
-      - ".firebaserc"
+      - "worker/**"
       - ".github/workflows/backend.yml"
   pull_request:
     branches: [ "main" ]
     paths:
-      - "functions/**"
-      - "firebase.json"
-      - ".firebaserc"
+      - "worker/**"
       - ".github/workflows/backend.yml"
   workflow_dispatch:
 
@@ -28,9 +24,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+          cache: npm
+          cache-dependency-path: worker/package.json
       - name: Install dependencies
-        working-directory: functions
+        working-directory: worker
         run: npm install --no-audit --no-fund
-      - name: Compile backend
-        working-directory: functions
-        run: npm run build
+      - name: Type-check Worker
+        working-directory: worker
+        run: npm run check
