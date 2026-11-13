@@ -42,13 +42,22 @@ private val AuthPanel = Color(0xFF10131B)
 private val AuthGold = Color(0xFFE4BE70)
 private val AuthRed = Color(0xFFE51B32)
 private val AuthMuted = Color(0xFF9AA4B5)
+private const val OWNER_UID = "ZZK2wGHUDmUXDcZlilVbEkeJj5v2"
 
 @Composable
 fun FirebaseGate(content: @Composable () -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
-    var user by remember { mutableStateOf(auth.currentUser) }
+    var user by remember { mutableStateOf(auth.currentUser?.takeIf { it.uid == OWNER_UID }) }
     DisposableEffect(auth) {
-        val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+        val listener = FirebaseAuth.AuthStateListener { state ->
+            val signedInUser = state.currentUser
+            if (signedInUser != null && signedInUser.uid != OWNER_UID) {
+                user = null
+                auth.signOut()
+            } else {
+                user = signedInUser
+            }
+        }
         auth.addAuthStateListener(listener)
         onDispose { auth.removeAuthStateListener(listener) }
     }
@@ -127,6 +136,9 @@ private fun FirebaseAccountScreen(auth: FirebaseAuth) {
                                         busy = false
                                         if (!result.isSuccessful) {
                                             error = "تعذّر تسجيل الدخول. تحقق من بيانات المالك وحاول مجدداً."
+                                        } else if (auth.currentUser?.uid != OWNER_UID) {
+                                            auth.signOut()
+                                            error = "هذا الحساب غير مخوّل للدخول إلى NOETRAX."
                                         }
                                     }
                             }
