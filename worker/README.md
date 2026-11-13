@@ -16,15 +16,18 @@ npm install
 npm run check
 ```
 
-## Deploy
+## Deploy from GitHub Actions
 
-1. Sign in to Cloudflare and open Workers & Pages.
-2. Connect the GitHub repository `esraalmasre448-bit/NOETRAX` as a Worker build source.
-3. Set the root directory to `worker`, build command to `npm install && npm run check`, and deploy command to `npx wrangler deploy`.
-4. The Worker name and non-secret Firebase identifiers are already in `wrangler.toml`.
-5. After the first deployment, copy the generated Worker URL. The Android app still needs that URL configured before it can call the server.
+1. Create/sign in to a Cloudflare account and open the Workers & Pages area.
+2. In Cloudflare, create an API token with permission to edit Workers for the NOETRAX account, and copy the account ID.
+3. In GitHub repository Settings > Secrets and variables > Actions, add:
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+4. Never paste these values into chat, source code, or the APK.
+5. Open Actions > Deploy NOETRAX Central Server > Run workflow.
+6. After a successful deployment, copy the generated Worker URL. The Android app still needs that URL configured before it can call the server.
 
-For GitHub Actions deployment instead, store `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repository Actions secrets. Never paste either value into chat or commit them.
+The Worker name and non-secret Firebase identifiers are already in `wrangler.toml`.
 
 ## Security status
 
