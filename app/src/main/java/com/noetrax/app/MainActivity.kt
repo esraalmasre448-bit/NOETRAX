@@ -452,41 +452,7 @@ private fun SectionHeader(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ModuleScreen(title: String, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val detail = when (title) {
-        "مساعد NOETRAX" -> "واجهة المساعد قيد التطوير. لا يوجد حالياً نموذج ذكاء اصطناعي أو خادم متصل، لذلك لن نعرض محادثة وهمية أو ردوداً مصطنعة."
-        "صحتي" -> "لا يوجد اتصال بخادم الطريق إلى صحتي حالياً. الربط الحقيقي يحتاج واجهة API موثقة وموافقة مالك النظام ومفاتيح تحفظ على خادم آمن."
-        "واتساب" -> "لا يوجد اتصال بواجهة WhatsApp Business Platform. قراءة إشعارات الهاتف لا تعادل تكاملاً رسمياً ولا تسمح بإرسال الرسائل أو الرد عليها."
-        "شام كاش" -> "لا توجد واجهة تحقق رسمية موصولة. لا يمكن اعتماد دفعة أو تجديد اشتراك تلقائياً اعتماداً على صورة أو إشعار غير موثّق."
-        "العمليات المعلقة" -> "طلبات محلية مشفّرة يمكنك إنشاؤها ومراجعتها والموافقة عليها أو رفضها. الموافقة تسجّل قراراً محلياً فقط ولا تنفّذ أي إجراء خارجي."
-        else -> "هذه الوحدة تعرض حالتها الفعلية. لا يوجد اتصال خارجي مفعّل لها حالياً."
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
-        SectionHeader(title, onBack)
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Default.Hub, contentDescription = null, tint = Gold, modifier = Modifier.size(32.dp))
-                Text("حالة الاتصال: غير متصل", color = Gold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(detail, color = Muted, fontSize = 13.sp, lineHeight = 22.sp)
-                HorizontalDivider(color = Line)
-                Text("لن يتم تفعيل زر إجراء لا يملك اتصالاً حقيقياً أو صلاحية موثقة.", color = Color.White, fontSize = 12.sp)
-                if (title == "واتساب") {
-                    HorizontalDivider(color = Line)
-                    Text("خطوات تجهيز الربط الرسمي", color = Gold, fontWeight = FontWeight.Bold)
-                    Text("1) ثبّت WhatsApp Business على هاتفك.  2) أنشئ تطبيقاً في Meta for Developers واختر WhatsApp.  3) جهّز Phone Number ID وWhatsApp Business Account ID وWebhook. لا تضع Access Token داخل التطبيق.", color = Muted, fontSize = 12.sp, lineHeight = 20.sp)
-                    Button(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.whatsapp.com/business/"))) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("تحميل WhatsApp Business")
-                    }
-                    OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://developers.facebook.com/apps/"))) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("فتح Meta for Developers")
-                    }
-                }
-            }
-        }
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("العودة إلى مركز القيادة") }
-    }
-}
+private fun ModuleScreen(title: String, onBack: () -> Unit) {\n    IntegrationModuleScreen(title, onBack)\n}
 
 @Composable
 private fun ConnectedAppsScreen(permissionVersion: Int, onBack: () -> Unit) {
