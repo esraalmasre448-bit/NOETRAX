@@ -84,13 +84,14 @@ private data class Module(val title: String, val subtitle: String, val icon: and
 private val modules = listOf(
     Module("التطبيقات المتصلة", "مصادر الإشعارات والصلاحيات", Icons.Default.Apps, "محلي"),
     Module("الرسائل والإشعارات", "مركز الأحداث الواردة", Icons.Default.Markunread, "محلي"),
-    Module("مساعد NOETRAX", "واجهة المساعد الذكي", Icons.Default.AutoAwesome, "غير مفعّل"),
+    Module("مساعد NOETRAX", "المساعد الصوتي والأوامر المحلية", Icons.Default.AutoAwesome, "أوامر محلية"),
     Module("صحتي", "ربط نظام الطريق إلى صحتي", Icons.Default.MedicalServices, "يتطلب API"),
     Module("واتساب", "قنوات واتساب الرسمية", Icons.Default.Chat, "يتطلب API"),
     Module("شام كاش", "مراجعة طلبات الدفع والتجديد", Icons.Default.AccountBalanceWallet, "يتطلب تحقق"),
     Module("العمليات المعلقة", "طلبات محلية مشفّرة ومراجعتها", Icons.Default.PendingActions, "محلي"),
     Module("سجل النشاط", "الأحداث المحفوظة على الجهاز", Icons.Default.History, "محلي"),
-    Module("الأمان والصلاحيات", "حالة وصول الإشعارات والبيانات", Icons.Default.Security, "محلي")
+    Module("الأمان والصلاحيات", "حالة وصول الإشعارات والبيانات", Icons.Default.Security, "محلي"),
+    Module("اشتراكات الأطباء", "متابعة المدد وطلبات التجديد", Icons.Default.CardMembership, "يتطلب تحقق")
 )
 
 @Composable
@@ -147,6 +148,7 @@ private fun NoetraxApp(permissionVersion: Int) {
                     "الأمان والصلاحيات" -> PermissionScreen(permissionVersion) { page = "الرئيسية" }
                     "سجل النشاط" -> NotificationCenterScreen(permissionVersion) { page = "الرئيسية" }
                     "العمليات المعلقة" -> PendingOperationsScreen(permissionVersion, emergencyStopped) { page = "الرئيسية" }
+                    "مساعد NOETRAX" -> AssistantScreen { page = it }
                     else -> ModuleScreen(page) { page = "الرئيسية" }
                 }
             }
@@ -306,11 +308,11 @@ private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Uni
     LaunchedEffect(Unit) {
         if (soundEnabled) tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 350)
         repeat(6) { i ->
-            delay(1800)
+            delay(900)
             phase = i + 1
             if (soundEnabled) tone.startTone(if (i % 2 == 0) ToneGenerator.TONE_PROP_ACK else ToneGenerator.TONE_PROP_BEEP2, 320)
         }
-        delay(1400)
+        delay(800)
         onSkip()
     }
     Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF32101A), Void, Color(0xFF050609)), radius = 1000f)), contentAlignment = Alignment.Center) {
@@ -394,7 +396,7 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("وحدات NOETRAX", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-            Text("9 وحدات", color = Gold, fontSize = 10.sp)
+            Text("${modules.size} وحدات", color = Gold, fontSize = 10.sp)
         }
         modules.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -421,7 +423,7 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
                             Spacer(Modifier.height(3.dp))
                             Text(module.subtitle, color = Muted, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 13.sp)
                             Spacer(Modifier.height(5.dp))
-                            Text(module.state, color = if (module.state == "محلي") Green else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text(module.state, color = if (module.state == "محلي" || module.state == "أوامر محلية") Green else Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
