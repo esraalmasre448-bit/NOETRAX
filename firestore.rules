@@ -2,9 +2,56 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // NOETRAX currently has no configured Firebase data model.
-    // Deny every client request until collections, ownership checks,
-    // authentication claims, and server-only fields are specified and tested.
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function ownsUser(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function validProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && data.email == request.auth.token.email
+        && data.displayName is string
+        && data.displayName.size() > 0
+        && data.displayName.size() <= 60
+        && data.photoUrl is string
+        && data.photoUrl.size() <= 500;
+    }
+
+    match /users/{userId} {
+      // A signed-in user may create only their own basic profile.
+      // No role, admin flag, subscription, or permission fields are accepted.
+      allow create: if ownsUser(userId)
+        && validProfile(request.resource.data, userId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // Users can read only their own profile; listing all users is disabled.
+      allow get: if ownsUser(userId);
+      allow list: if false;
+
+      // Only profile presentation fields may change. Identity and creation time
+      // remain immutable, and no privilege-bearing fields can be added.
+      allow update: if ownsUser(userId)
+        && validProfile(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // All other collections remain closed until a separately reviewed
+    // ownership model and server-authoritative workflow are implemented.
     match /{document=**} {
       allow read, write: if false;
     }
