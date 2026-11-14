@@ -34,6 +34,18 @@ jobs:
       - name: Verify APK exists
         run: test -s app/build/outputs/apk/debug/*.apk
 
+      # GitHub Actions artifact storage quota is currently exhausted for this repository.
+      # Skip the optional PR artifact upload so CI can validate the APK build.
+      # A downloadable APK is published as a GitHub Release after changes reach main.
+      - name: Upload debug APK for pull request review
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOETRAX-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
       # Release assets are separate from Actions artifact storage quota.
       - name: Publish APK as GitHub Release asset
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
