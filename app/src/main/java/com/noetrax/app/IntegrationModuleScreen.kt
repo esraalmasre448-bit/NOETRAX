@@ -107,6 +107,41 @@ fun IntegrationModuleScreen(title: String, onBack: () -> Unit) {
 
 @Composable
 private fun WhatsAppActions(context: Context) {
+    val prefs = context.getSharedPreferences("noetrax_preferences", Context.MODE_PRIVATE)
+    val packageName = "com.whatsapp.w4b"
+    val allowed = prefs.getStringSet("allowed_notification_packages", emptySet())?.toMutableSet() ?: mutableSetOf()
+    val isAllowed = packageName in allowed
+    Text(
+        if (isAllowed) "WhatsApp Business مضاف كمصدر إشعارات" else "تفعيل استقبال إشعارات WhatsApp Business",
+        color = if (isAllowed) HubGreen else Color.White,
+        fontWeight = FontWeight.Bold
+    )
+    Text(
+        "بعد الضغط، سيُسمح لـ NOETRAX بحفظ الإشعارات التي يعرضها Android من WhatsApp Business محلياً وبشكل مشفّر. لا يقرأ التطبيق سجل المحادثات ولا يتجاوز إعدادات الخصوصية.",
+        color = HubMuted, fontSize = 12.sp, lineHeight = 20.sp
+    )
+    Button(
+        onClick = {
+            val updated = prefs.getStringSet("allowed_notification_packages", emptySet())?.toMutableSet() ?: mutableSetOf()
+            updated.add(packageName)
+            prefs.edit().putStringSet("allowed_notification_packages", updated).apply()
+            try {
+                context.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                openExternal(context, "android.settings.SETTINGS")
+            }
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) { Text(if (isAllowed) "فتح إعداد صلاحية قراءة الإشعارات" else "إضافة WhatsApp Business وفتح الصلاحية") }
+    OutlinedButton(
+        onClick = {
+            try {
+                context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) { }
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) { Text("فتح إعدادات NOETRAX") }
+
     Text("تشغيل WhatsApp Business من الهاتف", color = Color.White, fontWeight = FontWeight.Bold)
     Text(
         "هذا يفتح التطبيق المثبّت فقط. لا يمنح NOETRAX صلاحية قراءة المحادثات أو إرسالها تلقائياً؛ لذلك لن نعرضه كتكامل API.",
