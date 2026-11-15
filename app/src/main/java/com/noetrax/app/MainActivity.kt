@@ -147,7 +147,7 @@ private fun NoetraxApp(permissionVersion: Int) {
                     "الأمان والصلاحيات" -> PermissionScreen(permissionVersion) { page = "الرئيسية" }
                     "سجل النشاط" -> NotificationCenterScreen(permissionVersion) { page = "الرئيسية" }
                     "العمليات المعلقة" -> PendingOperationsScreen(permissionVersion, emergencyStopped) { page = "الرئيسية" }
-                    else -> ModuleScreen(page) { page = "الرئيسية" }
+                    else -> ModuleScreen(page, permissionVersion) { page = "الرئيسية" }
                 }
             }
         }
@@ -452,8 +452,8 @@ private fun SectionHeader(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ModuleScreen(title: String, onBack: () -> Unit) {
-    IntegrationModuleScreen(title, onBack)
+private fun ModuleScreen(title: String, permissionVersion: Int, onBack: () -> Unit) {
+    IntegrationModuleScreen(title, permissionVersion, onBack)
 }
 
 @Composable
