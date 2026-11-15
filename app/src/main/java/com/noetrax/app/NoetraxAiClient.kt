@@ -22,6 +22,15 @@ object NoetraxAiClient {
     fun endpoint(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("worker_url", "").orEmpty()
 
+    fun saveEndpoint(context: Context, workerUrl: String) {
+        val normalized = workerUrl.trim().trimEnd('/')
+        require(normalized.startsWith("https://")) { "يجب أن يبدأ رابط الخادم بـ https://" }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("worker_url", normalized).apply()
+    }
+
+    fun hasSavedPassword(context: Context): Boolean =
+        !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("owner_password", null).isNullOrBlank()
+
     fun saveSettings(context: Context, workerUrl: String, ownerPassword: String) {
         val normalized = workerUrl.trim().trimEnd('/')
         require(normalized.startsWith("https://")) { "يجب أن يبدأ رابط الخادم بـ https://" }
