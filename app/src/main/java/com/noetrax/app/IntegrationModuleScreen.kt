@@ -128,7 +128,7 @@ private fun WhatsAppActions(context: Context) {
             try {
                 context.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) {
-                openExternal(context, "android.settings.SETTINGS")
+                context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         },
         modifier = Modifier.fillMaxWidth()
