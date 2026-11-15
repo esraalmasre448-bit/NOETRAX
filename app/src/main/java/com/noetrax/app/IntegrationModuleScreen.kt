@@ -95,7 +95,7 @@ fun IntegrationModuleScreen(title: String, permissionVersion: Int, onBack: () ->
                     "واتساب" -> WhatsAppActions(context)
                     "صحتي" -> SehatiActions(context)
                     "شام كاش" -> ShamCashActions(context)
-                    "مساعد NOETRAX" -> AssistantInfo()
+                    "مساعد NOETRAX" -> AssistantChatScreen(context)
                     else -> Text("لا توجد وظيفة خارجية موصولة لهذه الوحدة.", color = HubMuted)
                 }
             }
