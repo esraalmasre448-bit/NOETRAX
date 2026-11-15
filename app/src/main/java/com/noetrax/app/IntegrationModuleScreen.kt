@@ -46,8 +46,10 @@ private val HubMuted = Color(0xFF9AA4B5)
 private val HubGreen = Color(0xFF59D6A2)
 
 @Composable
-fun IntegrationModuleScreen(title: String, onBack: () -> Unit) {
+fun IntegrationModuleScreen(title: String, permissionVersion: Int, onBack: () -> Unit) {
     val context = LocalContext.current
+    // Recompose after returning from Android permission settings.
+    @Suppress("UNUSED_VARIABLE") val permissionRefresh = permissionVersion
     val icon = when (title) {
         "واتساب" -> Icons.Default.Chat
         "صحتي" -> Icons.Default.MedicalServices
@@ -108,13 +110,21 @@ fun IntegrationModuleScreen(title: String, onBack: () -> Unit) {
 @Composable
 private fun WhatsAppActions(context: Context) {
     val prefs = context.getSharedPreferences("noetrax_preferences", Context.MODE_PRIVATE)
+    val notificationAccessEnabled = android.provider.Settings.Secure.getString(
+        context.contentResolver, "enabled_notification_listeners"
+    )?.contains(context.packageName) == true
     val packageName = "com.whatsapp.w4b"
     val allowed = prefs.getStringSet("allowed_notification_packages", emptySet())?.toMutableSet() ?: mutableSetOf()
     val isAllowed = packageName in allowed
     Text(
-        if (isAllowed) "WhatsApp Business مضاف كمصدر إشعارات" else "تفعيل استقبال إشعارات WhatsApp Business",
+        if (isAllowed) "WhatsApp Business مضاف كمصدر إشعارات" else "WhatsApp Business غير مضاف كمصدر إشعارات",
         color = if (isAllowed) HubGreen else Color.White,
         fontWeight = FontWeight.Bold
+    )
+    Text(
+        if (notificationAccessEnabled) "صلاحية Android: مفعّلة" else "صلاحية Android: تحتاج موافقتك من إعدادات الهاتف",
+        color = if (notificationAccessEnabled) HubGreen else HubGold,
+        fontSize = 12.sp
     )
     Text(
         "بعد الضغط، سيُسمح لـ NOETRAX بحفظ الإشعارات التي يعرضها Android من WhatsApp Business محلياً وبشكل مشفّر. لا يقرأ التطبيق سجل المحادثات ولا يتجاوز إعدادات الخصوصية.",
