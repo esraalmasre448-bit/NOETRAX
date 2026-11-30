@@ -210,7 +210,10 @@ class NoetraxDatabase(
         sha256: String,
         storagePath: String?
     ): Task<DocumentReference> {
-        require(sizeBytes >= 0)
+        require(name.isNotBlank()) { "اسم الملف مطلوب" }
+        require(mimeType.isNotBlank()) { "نوع الملف مطلوب" }
+        require(sizeBytes in 1..(20L * 1024L * 1024L)) { "حجم الملف غير صالح" }
+        require(sha256.matches(Regex("^[a-fA-F0-9]{64}$"))) { "بصمة SHA-256 غير صالحة" }
         val data = mutableMapOf<String, Any>(
             "name" to name,
             "mimeType" to mimeType,
