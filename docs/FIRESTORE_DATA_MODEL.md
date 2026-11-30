@@ -1,6 +1,6 @@
 # RANEEMATRONIX — Firestore data model (draft)
 
-Status: proposed schema for review; **not deployed**. Firebase Authentication remains the identity provider. The current Android gate permits one owner UID only. Do not treat this owner-only draft as a multi-user production design.
+Status: owner-only Firestore rules and emulator tests have been added on the `feature/firestore-owner-only` branch; **not deployed to Firebase**. Firebase Authentication remains the identity provider. The project is configured for a single owner UID only. Do not treat this owner-only design as a multi-user production design.
 
 ## Principles
 - Every user-owned document lives below `users/{uid}`; derive `uid` from the authenticated session, never from user input.
@@ -88,8 +88,10 @@ Project source files and APKs belong in a secured artifact store, not Firestore 
 Model inference, agent execution, remote device access, cyber scanning, build workers, vault encryption/key recovery, chat, billing, and multi-user tenancy are not implemented merely by creating these collections. Each needs its own backend contract, threat model, and tests.
 
 ## Deployment checklist
-1. Confirm the Firebase project ID and owner UID against the intended project.
-2. Review `firestore.rules` and test with Firebase Emulator Suite before publishing.
-3. Enable App Check after valid client attestation is configured.
-4. Add indexes only when a real query requires them.
-5. Keep notification cloud sync disabled until explicit opt-in UI and retention/deletion flows exist.
+1. Firebase project ID and owner UID have been supplied for the intended project; confirm the Firebase Authentication account is still active.
+2. Run `npm install` then `npm run test:rules`; the emulator tests must pass before publishing.
+3. Create the Firestore database in the Firebase Console if it does not already exist, choosing the intended region before production data is written.
+4. Publish `firestore.rules` to project `noetrax` only after the emulator workflow passes and a Firebase deployment credential is configured.
+5. Enable App Check after valid client attestation is configured.
+6. Add indexes only when a real query requires them.
+7. Keep notification cloud sync disabled until explicit opt-in UI and retention/deletion flows exist.
