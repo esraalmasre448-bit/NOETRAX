@@ -4,7 +4,7 @@ on:
   push:
     branches: [ "main", "feature/raneematronix-foundation" ]
   pull_request:
-    branches: [ "main", "feature/worm-gpt-integration" ]
+    branches: [ "main", "feature/smart-owner-welcome" ]
   workflow_dispatch:
 
 permissions:
