@@ -638,7 +638,7 @@ private fun PermissionScreen(permissionVersion: Int, onBack: () -> Unit) {
                 OutlinedButton(onClick = { openNotificationSettings(context) }, modifier = Modifier.fillMaxWidth()) { Text("فتح إعدادات الإشعارات") }
             }
         }
-        Text("التخزين المحلي مشفّر باستخدام Android Keystore. لا يوجد خادم خارجي متصل في هذا الإصدار.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+        Text("إعدادات اتصال WORM GPT وكلمة مرور الخادم تُحفظ محلياً بشكل مشفّر عبر Android Keystore. لا يُفتح الميكروفون إلا بعد منح الإذن واستدعاء المساعد.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
     }
 }
 
