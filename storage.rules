@@ -12,11 +12,11 @@ service firebase.storage {
         && uid == "ZZK2wGHUDmUXDcZlilVbEkeJj5v2";
     }
 
-    // Only a new object may be created. Existing objects cannot be overwritten.
+    // Owner-only access. Writes must upload a non-empty object within the size cap;
+    // request.resource == null on delete, so client-side deletion is denied.
     match /users/{uid}/artifacts/{artifactId}/{fileName} {
       allow read: if isOwner(uid);
       allow write: if isOwner(uid)
-        && resource == null
         && request.resource != null
         && request.resource.size > 0
         && request.resource.size <= 20 * 1024 * 1024
