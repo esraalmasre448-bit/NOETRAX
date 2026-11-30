@@ -7,19 +7,74 @@ service cloud.firestore {
     }
 
     function isOwner(uid) {
-      return signedIn() && request.auth.uid == uid;
+      return signedIn()
+        && request.auth.uid == uid
+        && uid == "ZZK2wGHUDmUXDcZlilVbEkeJj5v2";
     }
 
-    // Single-owner mode: all application data is isolated below users/{uid}.
+    // The owner profile is the only root document exposed to the Android client.
     match /users/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read, create, update: if isOwner(uid);
+      allow delete: if false;
 
-      match /{document=**} {
-        allow read, write: if isOwner(uid);
+      match /tasks/{taskId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+
+        match /events/{eventId} {
+          allow read, create: if isOwner(uid);
+          allow update, delete: if false;
+        }
+      }
+
+      match /projects/{projectId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+      }
+
+      match /agents/{agentId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+      }
+
+      match /approvals/{approvalId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+      }
+
+      match /integrations/{integrationId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+      }
+
+      match /conversations/{conversationId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+
+        match /messages/{messageId} {
+          allow read, create: if isOwner(uid);
+          allow update, delete: if false;
+        }
+      }
+
+      match /artifacts/{artifactId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+      }
+
+      // Append-only event collections: the client may add and read, never rewrite or erase.
+      match /auditEvents/{eventId} {
+        allow read, create: if isOwner(uid);
+        allow update, delete: if false;
+      }
+
+      match /notificationEvents/{eventId} {
+        allow read, create: if isOwner(uid);
+        allow update, delete: if false;
       }
     }
 
-    // Deny every path outside the authenticated owner's data tree.
+    // Deny every unlisted collection and every other account.
     match /{document=**} {
       allow read, write: if false;
     }
