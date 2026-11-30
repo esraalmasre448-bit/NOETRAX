@@ -16,7 +16,11 @@ WORM GPT is the contrarian supreme commander inside the private RANEEMATRONIX ow
 ## Architecture truth
 The specialist roles in this version are separate role prompts using the same configured Gemini model, not ten independent model providers. Direct authority over Android applications, background services, or the other app modules is not present until each module exposes a real authenticated tool API and permission contract.
 
-## Automated checks\n- GitHub Actions validates Android compilation and Worker JavaScript syntax on pull requests. A passing build is necessary but does not replace deployment or device tests.\n\n## Required owner setup
+## Automated checks
+- GitHub Actions validates Android compilation, Worker JavaScript syntax, owner authentication, malformed requests, message limits, and safe APK metadata intake. Passing CI does not replace deployment or real-device testing.
+- Gemini temporary file uploads are deleted after analysis when the provider API permits; automatic expiry is the fallback.
+
+## Required owner setup
 1. Deploy `backend/worm-gpt-worker` as a Cloudflare Worker named `worm-gpt-gateway`.
 2. Add encrypted Worker secrets `GEMINI_API_KEY` and `WORM_OWNER_PASSWORD` (unique random password, at least 32 characters).
 3. Keep the Worker URL and owner password private; enter them in the app's WORM GPT settings.
