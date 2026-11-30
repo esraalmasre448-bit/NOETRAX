@@ -45,11 +45,11 @@ test("another account and unauthenticated clients cannot access owner artifacts"
 
   const otherStorage = env.authenticatedContext(OTHER_UID).storage();
   const otherFile = ref(otherStorage, `users/${OWNER_UID}/artifacts/file-1/report.txt`);
-  await assertFails(getBytes(otherFile));
+  await assertFails(getMetadata(otherFile));
   await assertFails(uploadBytes(ref(otherStorage, `users/${OWNER_UID}/artifacts/file-2/private.txt`), new Uint8Array([2]), { contentType: "text/plain" }));
 
   const anonymousStorage = env.unauthenticatedContext().storage();
-  await assertFails(getBytes(ref(anonymousStorage, `users/${OWNER_UID}/artifacts/file-1/report.txt`)));
+  await assertFails(getMetadata(ref(anonymousStorage, `users/${OWNER_UID}/artifacts/file-1/report.txt`)));
 });
 
 test("owner can replace an artifact but cannot delete it", async () => {
