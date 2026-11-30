@@ -45,6 +45,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import com.google.android.gms.tasks.Task
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 private val WormViolet = Color(0xFFB56CFF)
 private val WormGold = Color(0xFFE4BE70)
@@ -67,6 +71,9 @@ fun WormChatScreen(onBack: () -> Unit) {
     var selectedFile by remember { mutableStateOf<Uri?>(null) }
     var selectedName by remember { mutableStateOf("") }
     var filePrompt by remember { mutableStateOf("افحص الملف واشرح محتواه ومخاطره وما يمكن فعله به.") }
+    val database = remember { NoetraxDatabase() }
+    var conversationId by remember { mutableStateOf<String?>(null) }
+    var historyStatus by remember { mutableStateOf("سجل المحادثة السحابي جاهز") }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selectedFile = uri
@@ -134,7 +141,12 @@ fun WormChatScreen(onBack: () -> Unit) {
                         scope.launch {
                             busy = true
                             try {
-                                val result = WormAiClient.ask(context, message.trim())
+                                val promptText = message.trim()
+                                val conversation = conversationId ?: database.createConversation("محادثة ورم جيبتي").awaitResult().id.also { conversationId = it }
+                                database.addMessage(conversation, "user", promptText).awaitResult()
+                                val result = WormAiClient.ask(context, promptText)
+                                database.addMessage(conversation, "assistant", result.answer).awaitResult()
+                                historyStatus = "تم حفظ السؤال والرد في سجل المحادثة" 
                                 response = result.answer
                                 delegated = result.delegatedTo
                                 agentReports = result.agentReports
@@ -196,6 +208,7 @@ fun WormChatScreen(onBack: () -> Unit) {
                 Text("تقرير ورم جيبتي", color = WormViolet, fontWeight = FontWeight.Bold)
                 if (delegated.isNotEmpty()) Text("العقول المكلّفة: " + delegated.joinToString(" • "), color = WormGold, fontSize = 11.sp)
                 if (fileHash.isNotBlank()) Text("SHA-256: $fileHash", color = WormGold, fontSize = 10.sp, lineHeight = 16.sp)
+                Text(historyStatus, color = WormGold, fontSize = 10.sp)
                 Text(response, color = Color.White, fontSize = 13.sp, lineHeight = 21.sp)
                 agentReports.forEach { report ->
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1D28)), shape = RoundedCornerShape(12.dp)) {
@@ -215,3 +228,14 @@ private fun wormDisplayName(context: android.content.Context, uri: Uri): String?
     context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
         ?.use { if (it.moveToFirst()) it.getString(0) else null }
 } catch (_: Exception) { null }
+
+private suspend fun <T> Task<T>.awaitResult(): T = suspendCancellableCoroutine { continuation ->
+    addOnCompleteListener { task ->
+        if (task.isSuccessful) {
+            @Suppress("UNCHECKED_CAST")
+            continuation.resume(task.result as T)
+        } else {
+            continuation.resumeWithException(task.exception ?: IllegalStateException("فشلت عملية الحفظ في Firestore"))
+        }
+    }
+}
