@@ -1,0 +1,134 @@
+package com.noetrax.app
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.firebase.firestore.DocumentSnapshot
+
+private val DataPanel = Color(0xFF10131B)
+private val DataGold = Color(0xFFE4BE70)
+private val DataMuted = Color(0xFF9AA4B5)
+private val DataRed = Color(0xFFE51B32)
+
+@Composable
+fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
+    val database = remember { NoetraxDatabase() }
+    val tasks = remember { mutableStateListOf<DocumentSnapshot>() }
+    val projects = remember { mutableStateListOf<DocumentSnapshot>() }
+    var taskTitle by remember { mutableStateOf("") }
+    var taskObjective by remember { mutableStateOf("") }
+    var projectName by remember { mutableStateOf("") }
+    var projectPlatform by remember { mutableStateOf("Android") }
+    var status by remember { mutableStateOf("يتم الاتصال بقاعدة البيانات…") }
+
+    DisposableEffect(database) {
+        val taskListener = database.listenTasks(
+            onChange = { tasks.clear(); tasks.addAll(it); status = "اتصال قاعدة البيانات يعمل" },
+            onError = { status = "خطأ تحميل المهام: ${it.localizedMessage ?: "غير معروف"}" }
+        )
+        val projectListener = database.listenProjects(
+            onChange = { projects.clear(); projects.addAll(it) },
+            onError = { status = "خطأ تحميل المشاريع: ${it.localizedMessage ?: "غير معروف"}" }
+        )
+        onDispose { taskListener.remove(); projectListener.remove() }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("مساحة البيانات", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = onBack) { Text("رجوع") }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = DataPanel), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("حالة Firestore", color = DataGold, fontWeight = FontWeight.Bold)
+                Text(status, color = DataMuted, fontSize = 12.sp)
+                Text("هذه الشاشة تحفظ وتقرأ المهام والمشاريع لحساب المالك المسجل فقط.", color = DataMuted, fontSize = 11.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = DataPanel), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("إنشاء مهمة", color = DataGold, fontWeight = FontWeight.Bold)
+                OutlinedTextField(taskTitle, { taskTitle = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("عنوان المهمة") }, singleLine = true)
+                OutlinedTextField(taskObjective, { taskObjective = it.take(1200) }, Modifier.fillMaxWidth(), label = { Text("وصف المطلوب") }, minLines = 2)
+                Button(
+                    onClick = {
+                        status = "جارٍ حفظ المهمة…"
+                        database.createTask(taskTitle.trim(), taskObjective.trim(), "worm-gpt", "1", mapOf("origin" to "database_workspace"), requiresApproval = true)
+                            .addOnSuccessListener { taskTitle = ""; taskObjective = ""; status = "تم حفظ المهمة وهي بانتظار موافقتك" }
+                            .addOnFailureListener { status = "فشل حفظ المهمة: ${it.localizedMessage ?: "خطأ غير معروف"}" }
+                    },
+                    enabled = taskTitle.isNotBlank() && taskObjective.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("حفظ المهمة للمراجعة") }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = DataPanel), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("إضافة مشروع", color = DataGold, fontWeight = FontWeight.Bold)
+                OutlinedTextField(projectName, { projectName = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("اسم المشروع") }, singleLine = true)
+                OutlinedTextField(projectPlatform, { projectPlatform = it.take(40) }, Modifier.fillMaxWidth(), label = { Text("المنصة") }, singleLine = true)
+                Button(
+                    onClick = {
+                        status = "جارٍ حفظ المشروع…"
+                        database.saveProject(null, projectName.trim(), projectPlatform.trim(), "ACTIVE")
+                            .addOnSuccessListener { projectName = ""; status = "تم حفظ المشروع" }
+                            .addOnFailureListener { status = "فشل حفظ المشروع: ${it.localizedMessage ?: "خطأ غير معروف"}" }
+                    },
+                    enabled = projectName.isNotBlank() && projectPlatform.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("حفظ المشروع") }
+            }
+        }
+        Text("المهام المحفوظة (${tasks.size})", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        if (tasks.isEmpty()) Text("لا توجد مهام محفوظة.", color = DataMuted, fontSize = 12.sp)
+        tasks.forEach { item ->
+            Card(colors = CardDefaults.cardColors(containerColor = DataPanel), shape = RoundedCornerShape(13.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(item.getString("title").orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(item.getString("objective").orEmpty(), color = DataMuted, fontSize = 11.sp)
+                    Text("الحالة: ${item.getString("status").orEmpty()}", color = DataGold, fontSize = 11.sp)
+                }
+            }
+        }
+        Text("المشاريع المحفوظة (${projects.size})", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        if (projects.isEmpty()) Text("لا توجد مشاريع محفوظة.", color = DataMuted, fontSize = 12.sp)
+        projects.forEach { item ->
+            Card(colors = CardDefaults.cardColors(containerColor = DataPanel), shape = RoundedCornerShape(13.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(item.getString("name").orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(item.getString("platform").orEmpty() + " • " + item.getString("status").orEmpty(), color = DataGold, fontSize = 11.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+    }
+}
