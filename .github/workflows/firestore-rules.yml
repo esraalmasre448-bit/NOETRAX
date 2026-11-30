@@ -5,6 +5,7 @@ on:
     branches: [main, feature/firestore-owner-only, feature/central-data-and-artifact-storage]
     paths:
       - "firestore.rules"
+      - "storage.rules"
       - "firebase.json"
       - "package.json"
       - "tests/**"
