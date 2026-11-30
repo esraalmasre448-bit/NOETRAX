@@ -66,8 +66,17 @@ class NoetraxArtifactStorage(
             )
             metadataRef.set(record).continueWithTask { saveTask ->
                 if (!saveTask.isSuccessful) {
-                    objectRef.delete()
-                    throw saveTask.exception ?: IllegalStateException("رُفع الملف لكن تعذر حفظ بياناته")
+                    val saveError = saveTask.exception
+                        ?: IllegalStateException("رُفع الملف لكن تعذر حفظ بياناته")
+                    // Wait for cleanup so a failed metadata write does not silently orphan a file.
+                    return@continueWithTask objectRef.delete().continueWithTask { cleanupTask ->
+                        if (!cleanupTask.isSuccessful) {
+                            saveError.addSuppressed(
+                                cleanupTask.exception ?: IllegalStateException("تعذّر تنظيف الملف المرفوع")
+                            )
+                        }
+                        throw saveError
+                    }
                 }
                 Tasks.forResult(metadataRef)
             }
