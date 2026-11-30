@@ -58,8 +58,7 @@ service cloud.firestore {
       }
 
       match /artifacts/{artifactId} {
-        allow read, create, update: if isOwner(uid);
-        allow delete: if false;
+        allow read, create, update, delete: if isOwner(uid);
       }
 
       // Append-only event collections: the client may add and read, never rewrite or erase.
