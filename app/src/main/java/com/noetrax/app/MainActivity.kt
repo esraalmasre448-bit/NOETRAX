@@ -462,7 +462,12 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Gold) },
             placeholder = { Text("ابحث عن وحدة أو مختبر…", color = Muted) }, shape = RoundedCornerShape(15.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Blood, unfocusedBorderColor = Line, focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Gold))
-        val visibleModules = modules.filter { it.title.contains(moduleQuery.trim(), ignoreCase = true) || it.subtitle.contains(moduleQuery.trim(), ignoreCase = true) }
+        val displayedModules = modules.map { module ->
+            if (module.title == "ورم جيبتي") {
+                module.copy(state = if (WormAiClient.isConfigured(context)) "إعداد محفوظ" else "يحتاج إعداد")
+            } else module
+        }
+        val visibleModules = displayedModules.filter { it.title.contains(moduleQuery.trim(), ignoreCase = true) || it.subtitle.contains(moduleQuery.trim(), ignoreCase = true) }
         if (visibleModules.isEmpty()) Text("ما لقيت وحدة بهذا الاسم. جرّب كلمة ثانية.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
         visibleModules.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
