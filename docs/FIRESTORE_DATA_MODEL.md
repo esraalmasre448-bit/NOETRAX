@@ -71,7 +71,8 @@ Optional cloud sync only after explicit consent: `sourcePackage`, `title`, optio
 
 - Owner-only reads and new uploads.
 - Maximum object size: 20 MB.
-- The owner may replace an existing object at the same path; the client cannot delete objects. The app generates a new UUID path for each upload.
+- The owner may upload, replace, read, and delete their own artifacts. The Android repository removes the Storage object and its Firestore metadata together when the delete operation is requested.
+- The app generates a new UUID path for each upload.
 - No public download links are stored in Firestore.
 - Upload metadata includes MIME type and SHA-256; the Firestore metadata document is created only after the upload succeeds.
 
