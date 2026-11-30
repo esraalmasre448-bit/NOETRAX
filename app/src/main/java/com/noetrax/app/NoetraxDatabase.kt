@@ -33,7 +33,7 @@ class NoetraxDatabase(
             "preferences" to preferences,
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        return root().set(data + ("createdAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+        return root().set(data, SetOptions.merge())
     }
 
     fun createTask(
@@ -101,9 +101,8 @@ class NoetraxDatabase(
                 "platform" to platform,
                 "status" to status,
                 "artifactRefs" to artifactRefs,
-                "updatedAt" to FieldValue.serverTimestamp(),
-                "createdAt" to FieldValue.serverTimestamp()
-            ),
+                "updatedAt" to FieldValue.serverTimestamp()
+            ) + if (projectId == null) mapOf("createdAt" to FieldValue.serverTimestamp()) else emptyMap(),
             SetOptions.merge()
         ).continueWith { task ->
             if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ المشروع")
