@@ -463,9 +463,13 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
             placeholder = { Text("ابحث عن وحدة أو مختبر…", color = Muted) }, shape = RoundedCornerShape(15.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Blood, unfocusedBorderColor = Line, focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Gold))
         val displayedModules = modules.map { module ->
-            if (module.title == "ورم جيبتي") {
-                module.copy(state = if (WormAiClient.isConfigured(context)) "إعداد محفوظ" else "يحتاج إعداد")
-            } else module
+            when (module.title) {
+                "ورم جيبتي" -> module.copy(state = if (WormAiClient.isConfigured(context)) "إعداد محفوظ" else "يحتاج إعداد")
+                "مساعد رَنيماترونيكس" -> module.copy(
+                    state = if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "الميكروفون مفعّل" else "يحتاج إذن الميكروفون"
+                )
+                else -> module
+            }
         }
         val visibleModules = displayedModules.filter { it.title.contains(moduleQuery.trim(), ignoreCase = true) || it.subtitle.contains(moduleQuery.trim(), ignoreCase = true) }
         if (visibleModules.isEmpty()) Text("ما لقيت وحدة بهذا الاسم. جرّب كلمة ثانية.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
