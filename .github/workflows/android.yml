@@ -4,7 +4,7 @@ on:
   push:
     branches: [ "main", "feature/raneematronix-foundation" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "feature/smart-owner-welcome" ]
   workflow_dispatch:
 
 permissions:
@@ -38,7 +38,9 @@ jobs:
           gradle --version > build-diagnostics/gradle-version.txt 2>&1 || true
           find app/build/reports -type f -maxdepth 5 -print 2>/dev/null > build-diagnostics/report-files.txt || true
           find app/build/outputs -type f -maxdepth 5 -print 2>/dev/null > build-diagnostics/output-files.txt || true
-          find app/build -type f \\( -name '*.txt' -o -name '*.xml' -o -name '*.html' \\) -maxdepth 6 -print 2>/dev/null | head -200 > build-diagnostics/available-reports.txt || true
+          find app/build -maxdepth 6 -type f -name '*.txt' -print 2>/dev/null | head -100 > build-diagnostics/text-reports.txt || true
+          find app/build -maxdepth 6 -type f -name '*.xml' -print 2>/dev/null | head -100 > build-diagnostics/xml-reports.txt || true
+          find app/build -maxdepth 6 -type f -name '*.html' -print 2>/dev/null | head -100 > build-diagnostics/html-reports.txt || true
 
       - name: Upload build diagnostics
         if: failure()

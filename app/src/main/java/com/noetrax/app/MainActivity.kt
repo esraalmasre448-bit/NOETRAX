@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
 private data class Module(val title: String, val subtitle: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val state: String)
 
 private val modules = listOf(
+    Module("ورم جيبتي", "القائد الأعلى وتنسيق العقول المتخصصة", Icons.Default.AutoAwesome, "قيد التوصيل"),
     Module("مساعد رَنيماترونيكس", "العقل المركزي وتنسيق المهام", Icons.Default.AutoAwesome, "قيد البناء"),
     Module("DEV STUDIO", "بيئة تطوير وبناء التطبيقات", Icons.Default.Code, "قيد البناء"),
     Module("CYBER LAB", "مختبر الأمن والاختبارات المصرّح بها", Icons.Default.Shield, "قيد البناء"),
@@ -357,7 +358,56 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
     val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(context.packageName) == true
     val revision by LocalEventStore.revision.collectAsState()
     val eventCount = remember(revision) { LocalEventStore.read(context).length() }
+    val prefs = remember { context.getSharedPreferences("noetrax_preferences", Context.MODE_PRIVATE) }
+    val now = remember { System.currentTimeMillis() }
+    val previousVisit = remember { prefs.getLong("last_dashboard_visit", 0L) }
+    val welcomeName = remember { prefs.getString("owner_display_name", "صهيب") ?: "صهيب" }
+    val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+    val dayPart = when (hour) {
+        in 5..11 -> "صباح الخير"
+        in 12..16 -> "يسعد مساك"
+        in 17..21 -> "مساء النور"
+        else -> "يا هلا بالسهران"
+    }
+    val welcomeLine = when {
+        previousVisit == 0L -> "أول دخول إلك… خلّينا نبدأها بخطوة كبيرة."
+        now - previousVisit < 6 * 60 * 60 * 1000L -> "رجعت بسرعة… أنا جاهزة نكمّل من وين وقفنا."
+        now - previousVisit >= 24 * 60 * 60 * 1000L -> "اشتقت لعودتك. مساحة أفكارك ومشاريعك جاهزة."
+        else -> "حلو رجوعك. خلّينا نحوّل فكرة اليوم لإنجاز."
+    }
+    SideEffect { prefs.edit().putLong("last_dashboard_visit", now).apply() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Panel),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, Blue.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF281323), Color(0xFF11131B), Color(0xFF1C1630)))).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("$dayPart، $welcomeName 👋", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                    Text(welcomeLine, color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+                    Text("رَنيماترونيكس معك.", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    OutlinedButton(
+                        onClick = { requestAssistantRole(context) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.RecordVoiceOver, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("تعيين رَنيم كمساعد الهاتف")
+                    }
+                    Text(
+                        "اختيار المساعد يتم من Android. الاستيقاظ بكلمة «يا رنيم» يعتمد على دعم الجهاز والنظام، وليس مضموناً بمجرد التعيين.",
+                        color = Muted, fontSize = 10.sp, lineHeight = 16.sp
+                    )
+                }
+                Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF512052), Color(0xFF21101F)))).border(1.dp, Blue.copy(alpha = 0.8f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = "ترحيب", tint = Gold, modifier = Modifier.size(27.dp))
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("مركز القيادة", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
@@ -454,7 +504,7 @@ private fun SectionHeader(title: String, onBack: () -> Unit) {
 
 @Composable
 private fun ModuleScreen(title: String, onBack: () -> Unit) {
-    IntegrationModuleScreen(title, onBack)
+    if (title == "ورم جيبتي") WormChatScreen(onBack) else IntegrationModuleScreen(title, onBack)
 }
 
 @Composable
@@ -524,21 +574,65 @@ private fun ConnectedAppsScreen(permissionVersion: Int, onBack: () -> Unit) {
 private fun PermissionScreen(permissionVersion: Int, onBack: () -> Unit) {
     val context = LocalContext.current
     val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(context.packageName) == true
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val permissions = remember {
+        buildList {
+            add(android.Manifest.permission.CAMERA)
+            add(android.Manifest.permission.RECORD_AUDIO)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                add(android.Manifest.permission.READ_MEDIA_IMAGES)
+                add(android.Manifest.permission.READ_MEDIA_VIDEO)
+                add(android.Manifest.permission.READ_MEDIA_AUDIO)
+                if (android.os.Build.VERSION.SDK_INT >= 34) add("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+                add(android.Manifest.permission.POST_NOTIFICATIONS)
+            } else add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        }.toTypedArray()
+    }
+    var permissionRefresh by remember(permissionVersion) { mutableIntStateOf(0) }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissionRefresh++ }
+    val grantedCount = permissions.count { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionHeader("الأمان والصلاحيات", onBack)
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Default.Security, contentDescription = null, tint = Gold, modifier = Modifier.size(32.dp))
-                Text(if (enabled) "صلاحية الإشعارات مفعّلة" else "صلاحية الإشعارات تحتاج تفعيل", color = if (enabled) Green else Gold, fontWeight = FontWeight.Bold)
-                Text("RANEEMATRONIX لا يستطيع تجاوز حماية Android. إذا ظهرت رسالة منع الوصول على جهازك، اسمح بالإعدادات المقيّدة من معلومات التطبيق ثم فعّل خدمة قراءة الإشعارات يدوياً.", color = Muted, fontSize = 12.sp, lineHeight = 20.sp)
-                Button(onClick = { openNotificationSettings(context) }, modifier = Modifier.fillMaxWidth()) { Text("فتح إعدادات الإشعارات") }
-                OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }, modifier = Modifier.fillMaxWidth()) { Text("معلومات التطبيق") }
+                Text("صلاحيات الصور والصوت والكاميرا", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("الحالة: $grantedCount من ${permissions.size} أذونات نظام ممنوحة", color = if (grantedCount == permissions.size) Green else Gold, fontSize = 12.sp)
+                PermissionStatusRow("الكاميرا", android.Manifest.permission.CAMERA, permissionRefresh)
+                PermissionStatusRow("الميكروفون وتسجيل الصوت", android.Manifest.permission.RECORD_AUDIO, permissionRefresh)
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    PermissionStatusRow("الصور", android.Manifest.permission.READ_MEDIA_IMAGES, permissionRefresh)
+                    PermissionStatusRow("الفيديو", android.Manifest.permission.READ_MEDIA_VIDEO, permissionRefresh)
+                    PermissionStatusRow("ملفات الصوت", android.Manifest.permission.READ_MEDIA_AUDIO, permissionRefresh)
+                    if (android.os.Build.VERSION.SDK_INT >= 34) PermissionStatusRow("الصور المحددة فقط", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED", permissionRefresh)
+                    PermissionStatusRow("الإشعارات", android.Manifest.permission.POST_NOTIFICATIONS, permissionRefresh)
+                } else PermissionStatusRow("الصور والوسائط", android.Manifest.permission.READ_EXTERNAL_STORAGE, permissionRefresh)
+                Text("لن نصل إلى الصور أو نسجل الصوت من تلقاء أنفسنا. Android يعرض طلب الإذن، ويمكنك الرفض أو سحب الإذن لاحقاً من إعدادات الهاتف. اختيار الملفات عبر منتقي Android لا يحتاج إذن مكتبة عام.", color = Muted, fontSize = 11.sp, lineHeight = 18.sp)
+                Button(onClick = { launcher.launch(permissions) }, modifier = Modifier.fillMaxWidth()) { Text("طلب أذونات الصور والصوت والكاميرا") }
+                OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }, modifier = Modifier.fillMaxWidth()) { Text("إدارة الأذونات من إعدادات الهاتف") }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (enabled) "صلاحية الإشعارات الخاصة مفعّلة" else "خدمة قراءة الإشعارات تحتاج تفعيل يدوي", color = if (enabled) Green else Gold, fontWeight = FontWeight.Bold)
+                Text("هذه صلاحية خاصة لا يمكن طلبها بنافذة عادية. افتح إعدادات Android وفعّل خدمة رَنيماترونيكس بنفسك.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+                OutlinedButton(onClick = { openNotificationSettings(context) }, modifier = Modifier.fillMaxWidth()) { Text("فتح إعدادات الإشعارات") }
             }
         }
         Text("التخزين المحلي مشفّر باستخدام Android Keystore. لا يوجد خادم خارجي متصل في هذا الإصدار.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
     }
 }
 
+@Composable
+private fun PermissionStatusRow(label: String, permission: String, refresh: Int) {
+    val context = LocalContext.current
+    val granted = remember(refresh) { context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Color.White, fontSize = 12.sp)
+        Text(if (granted) "مسموح" else "غير ممنوح", color = if (granted) Green else Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
 private fun openNotificationSettings(context: Context) {
     try {
         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -599,3 +693,23 @@ private fun SettingsScreen(sound: Boolean, onSound: (Boolean) -> Unit, volume: F
     }
 }
 
+
+
+private fun requestAssistantRole(context: Context) {
+    try {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val roleManager = context.getSystemService(Context.ROLE_SERVICE) as android.app.role.RoleManager
+            if (roleManager.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT)) {
+                context.startActivity(roleManager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT))
+            } else {
+                context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+            }
+        } else {
+            context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+        }
+    } catch (_: Exception) {
+        try {
+            context.startActivity(Intent(Settings.ACTION_SETTINGS))
+        } catch (_: Exception) { }
+    }
+}
