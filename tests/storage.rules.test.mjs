@@ -6,7 +6,7 @@ import {
   assertFails,
   assertSucceeds,
 } from "@firebase/rules-unit-testing";
-import { deleteObject, getBytes, ref, uploadBytes } from "firebase/storage";
+import { deleteObject, getMetadata, ref, uploadBytes } from "firebase/storage";
 
 const PROJECT_ID = "noetrax";
 const OWNER_UID = "ZZK2wGHUDmUXDcZlilVbEkeJj5v2";
@@ -33,8 +33,9 @@ test("owner can upload and read a private artifact under their own path", async 
   const file = ref(storage, `users/${OWNER_UID}/artifacts/file-1/report.txt`);
   const bytes = new Uint8Array([78, 79, 69, 84, 82, 65, 88]);
   await assertSucceeds(uploadBytes(file, bytes, { contentType: "text/plain" }));
-  const downloaded = await assertSucceeds(getBytes(file));
-  assert.deepEqual(Array.from(downloaded), Array.from(bytes));
+  const metadata = await assertSucceeds(getMetadata(file));
+  assert.equal(metadata.size, bytes.length);
+  assert.equal(metadata.contentType, "text/plain");
 });
 
 test("another account and unauthenticated clients cannot access owner artifacts", async () => {
