@@ -56,13 +56,14 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
             textSize = 25f
             gravity = Gravity.CENTER
         }
-        statusView = TextView(appContext).apply {
+        val status = TextView(appContext).apply {
             text = "المساعد جاهز. ناديتني من Android؛ احكي وأنا برد عليك."
             setTextColor(Color.rgb(228, 190, 112))
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(0, 28, 0, 28)
         }
+        statusView = status
         val listenButton = Button(appContext).apply {
             text = "إعادة الاستماع"
             setOnClickListener { startListening() }
@@ -75,7 +76,7 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
             setPadding(0, 22, 0, 0)
         }
         layout.addView(title)
-        layout.addView(statusView)
+        layout.addView(status)
         layout.addView(listenButton)
         layout.addView(note)
 
@@ -170,7 +171,7 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
 
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale("ar").toLanguageTag())
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
