@@ -89,6 +89,7 @@ private val modules = listOf(
     Module("APP LAB", "تصميم التطبيقات وتصديرها", Icons.Default.Apps, "قيد البناء"),
     Module("DATABASE AI", "تصميم البيانات وإدارتها", Icons.Default.Storage, "قيد البناء"),
     Module("RANEEMATRONIX AGENTS", "وكلاء تنفيذ المهام", Icons.Default.Hub, "قيد البناء"),
+    Module("مساحة البيانات", "حفظ ومراجعة مشاريع ومهام Firestore", Icons.Default.Storage, "اتصال مباشر"),
     Module("التطبيقات المتصلة", "إدارة مصادر الإشعارات المصرّح بها", Icons.Default.Apps, "محلي"),
     Module("الرسائل والإشعارات", "مركز الأحداث المحلية", Icons.Default.Markunread, "محلي"),
     Module("الأمان وسجل النشاط", "الصلاحيات والأحداث المحفوظة", Icons.Default.Security, "محلي")
@@ -148,6 +149,7 @@ private fun NoetraxApp(permissionVersion: Int) {
                     "الأمان والصلاحيات" -> PermissionScreen(permissionVersion) { page = "الرئيسية" }
                     "سجل النشاط" -> NotificationCenterScreen(permissionVersion) { page = "الرئيسية" }
                     "العمليات المعلقة" -> PendingOperationsScreen(permissionVersion, emergencyStopped) { page = "الرئيسية" }
+                    "مساحة البيانات" -> DatabaseWorkspaceScreen { page = "الرئيسية" }
                     else -> ModuleScreen(page) { page = "الرئيسية" }
                 }
             }
