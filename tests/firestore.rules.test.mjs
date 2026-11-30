@@ -111,3 +111,45 @@ test("documented records reject unexpected fields and invalid enum values", asyn
     status: "AUTO_APPROVED"
   }));
 });
+
+test("owner can use the centralized lab workspace, run, device, backup and vault catalog paths", async () => {
+  const db = env.authenticatedContext(OWNER_UID).firestore();
+  const workspace = doc(db, "users", OWNER_UID, "workspaces", "dev-1");
+  await assertSucceeds(setDoc(workspace, {
+    name: "DEV Studio", kind: "DEV", description: "Owner workspace",
+    status: "ACTIVE", settings: {}
+  }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "workspaces", "dev-1", "runs", "run-1"), {
+    workspaceId: "dev-1", module: "DEV", operation: "assemble project",
+    status: "QUEUED", requestedByUid: OWNER_UID, inputRefs: [], outputRefs: []
+  }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "workspaces", "dev-1", "assets", "asset-1"), {
+    workspaceId: "dev-1", name: "source.zip", mimeType: "application/zip",
+    sizeBytes: 512, sha256: "b".repeat(64), storagePath: "users/owner/workspaces/dev-1/source.zip"
+  }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "devices", "phone-1"), {
+    deviceName: "Owner phone", platform: "ANDROID", appVersion: "1.0",
+    enabled: true
+  }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "backups", "backup-1"), {
+    storagePath: "users/owner/backups/backup-1.zip", sizeBytes: 1024,
+    sha256: "c".repeat(64), format: "ZIP_V1", status: "READY"
+  }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "vaultItems", "vault-1"), {
+    label: "Gemini API key", category: "API_TOKEN", secretReference: "secure-vault-ref-1"
+  }));
+});
+
+test("workspace data rejects invalid modules, foreign actors and raw vault secret fields", async () => {
+  const db = env.authenticatedContext(OWNER_UID).firestore();
+  await assertFails(setDoc(doc(db, "users", OWNER_UID, "workspaces", "bad"), {
+    name: "Unknown", kind: "ROOT", description: "", status: "ACTIVE"
+  }));
+  await assertFails(setDoc(doc(db, "users", OWNER_UID, "workspaces", "dev-1", "runs", "bad"), {
+    workspaceId: "dev-1", module: "DEV", operation: "run",
+    status: "QUEUED", requestedByUid: OTHER_UID
+  }));
+  await assertFails(setDoc(doc(db, "users", OWNER_UID, "vaultItems", "bad"), {
+    label: "Token", category: "API_TOKEN", secretReference: "ref", rawSecret: "must-not-be-stored"
+  }));
+});
