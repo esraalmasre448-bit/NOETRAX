@@ -561,21 +561,65 @@ private fun ConnectedAppsScreen(permissionVersion: Int, onBack: () -> Unit) {
 private fun PermissionScreen(permissionVersion: Int, onBack: () -> Unit) {
     val context = LocalContext.current
     val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(context.packageName) == true
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val permissions = remember {
+        buildList {
+            add(android.Manifest.permission.CAMERA)
+            add(android.Manifest.permission.RECORD_AUDIO)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                add(android.Manifest.permission.READ_MEDIA_IMAGES)
+                add(android.Manifest.permission.READ_MEDIA_VIDEO)
+                add(android.Manifest.permission.READ_MEDIA_AUDIO)
+                if (android.os.Build.VERSION.SDK_INT >= 34) add("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
+                add(android.Manifest.permission.POST_NOTIFICATIONS)
+            } else add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        }.toTypedArray()
+    }
+    var permissionRefresh by remember(permissionVersion) { mutableIntStateOf(0) }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissionRefresh++ }
+    val grantedCount = permissions.count { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionHeader("الأمان والصلاحيات", onBack)
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Default.Security, contentDescription = null, tint = Gold, modifier = Modifier.size(32.dp))
-                Text(if (enabled) "صلاحية الإشعارات مفعّلة" else "صلاحية الإشعارات تحتاج تفعيل", color = if (enabled) Green else Gold, fontWeight = FontWeight.Bold)
-                Text("RANEEMATRONIX لا يستطيع تجاوز حماية Android. إذا ظهرت رسالة منع الوصول على جهازك، اسمح بالإعدادات المقيّدة من معلومات التطبيق ثم فعّل خدمة قراءة الإشعارات يدوياً.", color = Muted, fontSize = 12.sp, lineHeight = 20.sp)
-                Button(onClick = { openNotificationSettings(context) }, modifier = Modifier.fillMaxWidth()) { Text("فتح إعدادات الإشعارات") }
-                OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }, modifier = Modifier.fillMaxWidth()) { Text("معلومات التطبيق") }
+                Text("صلاحيات الصور والصوت والكاميرا", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("الحالة: $grantedCount من ${permissions.size} أذونات نظام ممنوحة", color = if (grantedCount == permissions.size) Green else Gold, fontSize = 12.sp)
+                PermissionStatusRow("الكاميرا", android.Manifest.permission.CAMERA, permissionRefresh)
+                PermissionStatusRow("الميكروفون وتسجيل الصوت", android.Manifest.permission.RECORD_AUDIO, permissionRefresh)
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    PermissionStatusRow("الصور", android.Manifest.permission.READ_MEDIA_IMAGES, permissionRefresh)
+                    PermissionStatusRow("الفيديو", android.Manifest.permission.READ_MEDIA_VIDEO, permissionRefresh)
+                    PermissionStatusRow("ملفات الصوت", android.Manifest.permission.READ_MEDIA_AUDIO, permissionRefresh)
+                    if (android.os.Build.VERSION.SDK_INT >= 34) PermissionStatusRow("الصور المحددة فقط", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED", permissionRefresh)
+                    PermissionStatusRow("الإشعارات", android.Manifest.permission.POST_NOTIFICATIONS, permissionRefresh)
+                } else PermissionStatusRow("الصور والوسائط", android.Manifest.permission.READ_EXTERNAL_STORAGE, permissionRefresh)
+                Text("لن نصل إلى الصور أو نسجل الصوت من تلقاء أنفسنا. Android يعرض طلب الإذن، ويمكنك الرفض أو سحب الإذن لاحقاً من إعدادات الهاتف. اختيار الملفات عبر منتقي Android لا يحتاج إذن مكتبة عام.", color = Muted, fontSize = 11.sp, lineHeight = 18.sp)
+                Button(onClick = { launcher.launch(permissions) }, modifier = Modifier.fillMaxWidth()) { Text("طلب أذونات الصور والصوت والكاميرا") }
+                OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }, modifier = Modifier.fillMaxWidth()) { Text("إدارة الأذونات من إعدادات الهاتف") }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (enabled) "صلاحية الإشعارات الخاصة مفعّلة" else "خدمة قراءة الإشعارات تحتاج تفعيل يدوي", color = if (enabled) Green else Gold, fontWeight = FontWeight.Bold)
+                Text("هذه صلاحية خاصة لا يمكن طلبها بنافذة عادية. افتح إعدادات Android وفعّل خدمة رَنيماترونيكس بنفسك.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+                OutlinedButton(onClick = { openNotificationSettings(context) }, modifier = Modifier.fillMaxWidth()) { Text("فتح إعدادات الإشعارات") }
             }
         }
         Text("التخزين المحلي مشفّر باستخدام Android Keystore. لا يوجد خادم خارجي متصل في هذا الإصدار.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
     }
 }
 
+@Composable
+private fun PermissionStatusRow(label: String, permission: String, refresh: Int) {
+    val context = LocalContext.current
+    val granted = remember(refresh) { context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = Color.White, fontSize = 12.sp)
+        Text(if (granted) "مسموح" else "غير ممنوح", color = if (granted) Green else Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
 private fun openNotificationSettings(context: Context) {
     try {
         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
