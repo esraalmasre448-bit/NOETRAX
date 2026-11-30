@@ -41,6 +41,7 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
     val database = remember { NoetraxDatabase() }
     val tasks = remember { mutableStateListOf<DocumentSnapshot>() }
     val projects = remember { mutableStateListOf<DocumentSnapshot>() }
+    val artifacts = remember { mutableStateListOf<DocumentSnapshot>() }
     var taskTitle by remember { mutableStateOf("") }
     var taskObjective by remember { mutableStateOf("") }
     var projectName by remember { mutableStateOf("") }
@@ -56,7 +57,11 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
             onChange = { projects.clear(); projects.addAll(it) },
             onError = { status = "خطأ تحميل المشاريع: ${it.localizedMessage ?: "غير معروف"}" }
         )
-        onDispose { taskListener.remove(); projectListener.remove() }
+        val artifactListener = database.listenArtifacts(
+            onChange = { artifacts.clear(); artifacts.addAll(it) },
+            onError = { status = "خطأ تحميل الملفات: ${it.localizedMessage ?: "غير معروف"}" }
+        )
+        onDispose { taskListener.remove(); projectListener.remove(); artifactListener.remove() }
     }
 
     Column(
@@ -126,6 +131,17 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(item.getString("name").orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
                     Text(item.getString("platform").orEmpty() + " • " + item.getString("status").orEmpty(), color = DataGold, fontSize = 11.sp)
+                }
+            }
+        }
+        Text("الملفات الخاصة المحفوظة (${artifacts.size})", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        if (artifacts.isEmpty()) Text("لا توجد ملفات مرفوعة بعد.", color = DataMuted, fontSize = 12.sp)
+        artifacts.forEach { item ->
+            Card(colors = CardDefaults.cardColors(containerColor = DataPanel), shape = RoundedCornerShape(13.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(item.getString("name").orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(item.getString("mimeType").orEmpty() + " • " + ((item.getLong("sizeBytes") ?: 0L) / 1024L) + " KB", color = DataGold, fontSize = 11.sp)
+                    Text("SHA-256: " + item.getString("sha256").orEmpty(), color = DataMuted, fontSize = 9.sp)
                 }
             }
         }
