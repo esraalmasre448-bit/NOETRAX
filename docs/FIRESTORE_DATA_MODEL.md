@@ -78,7 +78,7 @@ Optional cloud sync only after explicit consent: `sourcePackage`, `title`, optio
 
 ## Planned modules — not yet connected to this schema
 
-The following domains need their own repository methods, screens, backend contracts, and security tests before they can be called operational: device sessions, voice command history, lab runs, build jobs, workspace source files, remote device actions, vault key management, billing, and external AI/provider orchestration. Do not write these into arbitrary collections; add explicit schema and rules for each module when implemented.
+The Android assistant now supports speech recognition and spoken WORM GPT replies after the owner explicitly invokes it and grants microphone permission. It does not listen for a background wake word or execute device actions. The following domains still need their own repository methods, screens, backend contracts, and security tests before they can be called operational: device sessions, persisted voice command history, lab runs, build jobs, workspace source files, remote device actions, vault key management, billing, and external AI/provider orchestration. Do not write these into arbitrary collections; add explicit schema and rules for each module when implemented.
 
 ## Deployment checklist
 
