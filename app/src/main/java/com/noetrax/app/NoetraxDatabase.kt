@@ -264,6 +264,180 @@ class NoetraxDatabase(
         return collection("notificationEvents").add(data)
     }
 
+    /**
+     * Central workspace records shared by DEV, CYBER, APP, GAME, ROBOTICS,
+     * DATA and RESEARCH labs. This stores metadata and execution history only;
+     * it does not execute code or grant device/network access.
+     */
+    fun saveWorkspace(
+        workspaceId: String?,
+        name: String,
+        kind: String,
+        description: String,
+        status: String = "ACTIVE",
+        settings: Map<String, Any?> = emptyMap()
+    ): Task<DocumentReference> {
+        require(name.isNotBlank()) { "اسم مساحة العمل مطلوب" }
+        require(kind in setOf("DEV", "CYBER", "APP", "GAME", "ROBOTICS", "DATA", "RESEARCH", "AUTOMATION", "CLOUD"))
+        require(status in setOf("ACTIVE", "PAUSED", "ARCHIVED"))
+        val ref = workspaceId?.let { collection("workspaces").document(it) } ?: collection("workspaces").document()
+        val data = mutableMapOf<String, Any>(
+            "name" to name.trim(),
+            "kind" to kind,
+            "description" to description.take(4000),
+            "status" to status,
+            "settings" to settings,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        if (workspaceId == null) data["createdAt"] = FieldValue.serverTimestamp()
+        return ref.set(data, SetOptions.merge()).continueWith { task ->
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ مساحة العمل")
+            ref
+        }
+    }
+
+    fun createWorkspaceRun(
+        workspaceId: String,
+        module: String,
+        operation: String,
+        inputRefs: List<String> = emptyList(),
+        requiresApproval: Boolean = true
+    ): Task<DocumentReference> {
+        require(module in setOf("DEV", "CYBER", "APP", "GAME", "ROBOTICS", "DATA", "RESEARCH", "AUTOMATION", "CLOUD", "WORM"))
+        require(operation.isNotBlank())
+        val ref = collection("workspaces").document(workspaceId).collection("runs").document()
+        val status = if (requiresApproval) "AWAITING_APPROVAL" else "QUEUED"
+        return ref.set(mapOf(
+            "workspaceId" to workspaceId,
+            "module" to module,
+            "operation" to operation.take(500),
+            "status" to status,
+            "requestedByUid" to uid,
+            "inputRefs" to inputRefs,
+            "outputRefs" to emptyList<String>(),
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )).continueWith { task ->
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر إنشاء سجل التنفيذ")
+            ref
+        }
+    }
+
+    fun updateWorkspaceRun(
+        workspaceId: String,
+        runId: String,
+        status: String,
+        summary: String? = null,
+        errorCode: String? = null,
+        outputRefs: List<String>? = null
+    ): Task<Void> {
+        require(status in setOf("AWAITING_APPROVAL", "QUEUED", "RUNNING", "VERIFYING", "SUCCEEDED", "FAILED", "CANCELLED"))
+        val ref = collection("workspaces").document(workspaceId).collection("runs").document(runId)
+        val updates = mutableMapOf<String, Any>(
+            "status" to status,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        if (summary != null) updates["summary"] = summary.take(8000)
+        if (errorCode != null) updates["errorCode"] = errorCode.take(120)
+        if (outputRefs != null) updates["outputRefs"] = outputRefs
+        if (status == "RUNNING") updates["startedAt"] = FieldValue.serverTimestamp()
+        if (status in setOf("SUCCEEDED", "FAILED", "CANCELLED")) updates["finishedAt"] = FieldValue.serverTimestamp()
+        return ref.update(updates)
+    }
+
+    fun saveWorkspaceAsset(
+        workspaceId: String,
+        name: String,
+        mimeType: String,
+        sizeBytes: Long,
+        sha256: String,
+        storagePath: String
+    ): Task<DocumentReference> {
+        require(name.isNotBlank() && mimeType.isNotBlank() && storagePath.isNotBlank())
+        require(sizeBytes in 1..(20L * 1024L * 1024L))
+        require(sha256.matches(Regex("^[a-fA-F0-9]{64}$")))
+        return collection("workspaces").document(workspaceId).collection("assets").add(mapOf(
+            "workspaceId" to workspaceId,
+            "name" to name,
+            "mimeType" to mimeType,
+            "sizeBytes" to sizeBytes,
+            "sha256" to sha256,
+            "storagePath" to storagePath,
+            "createdAt" to FieldValue.serverTimestamp()
+        ))
+    }
+
+    /** Device registry contains non-secret metadata only; no remote-control capability is implied. */
+    fun registerDevice(deviceId: String, deviceName: String, platform: String, appVersion: String): Task<Void> {
+        require(deviceId.isNotBlank() && deviceName.isNotBlank())
+        require(platform in setOf("ANDROID", "OTHER"))
+        return collection("devices").document(deviceId).set(mapOf(
+            "deviceName" to deviceName.take(120),
+            "platform" to platform,
+            "appVersion" to appVersion.take(80),
+            "enabled" to true,
+            "lastSeenAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp()
+        ), SetOptions.merge())
+    }
+
+    /** Backup manifests describe encrypted backup blobs; encryption/key custody is external to Firestore. */
+    fun saveBackupManifest(
+        backupId: String?,
+        storagePath: String,
+        sizeBytes: Long,
+        sha256: String,
+        format: String,
+        status: String = "READY"
+    ): Task<DocumentReference> {
+        require(storagePath.isNotBlank() && sizeBytes > 0)
+        require(sha256.matches(Regex("^[a-fA-F0-9]{64}$")))
+        require(format in setOf("NOETRAX_JSON_V1", "ZIP_V1"))
+        require(status in setOf("PENDING", "READY", "FAILED"))
+        val ref = backupId?.let { collection("backups").document(it) } ?: collection("backups").document()
+        val data = mutableMapOf<String, Any>(
+            "storagePath" to storagePath,
+            "sizeBytes" to sizeBytes,
+            "sha256" to sha256,
+            "format" to format,
+            "status" to status,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        if (backupId == null) data["createdAt"] = FieldValue.serverTimestamp()
+        return ref.set(data, SetOptions.merge()).continueWith { task ->
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ سجل النسخة الاحتياطية")
+            ref
+        }
+    }
+
+    /** Vault catalog only. Never pass passwords, tokens, recovery phrases or raw encryption keys here. */
+    fun saveVaultItemMetadata(
+        itemId: String?,
+        label: String,
+        category: String,
+        secretReference: String
+    ): Task<DocumentReference> {
+        require(label.isNotBlank() && secretReference.isNotBlank())
+        require(category in setOf("PASSWORD", "API_TOKEN", "CERTIFICATE", "NOTE", "KEY_REFERENCE"))
+        val ref = itemId?.let { collection("vaultItems").document(it) } ?: collection("vaultItems").document()
+        val data = mutableMapOf<String, Any>(
+            "label" to label.take(160),
+            "category" to category,
+            "secretReference" to secretReference,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        if (itemId == null) data["createdAt"] = FieldValue.serverTimestamp()
+        return ref.set(data, SetOptions.merge()).continueWith { task ->
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ بيانات الخزنة")
+            ref
+        }
+    }
+
+    fun listenWorkspaces(onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
+        collection("workspaces").orderBy("updatedAt", Query.Direction.DESCENDING).addSnapshotListener { snapshot, error ->
+            if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
+        }
+
     fun listenTasks(onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
         collection("tasks").orderBy("createdAt", Query.Direction.DESCENDING).addSnapshotListener { snapshot, error ->
             if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
