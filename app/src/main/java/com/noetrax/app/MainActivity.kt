@@ -356,6 +356,7 @@ private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Uni
 @Composable
 private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Unit, onOpen: (String) -> Unit) {
     val context = LocalContext.current
+    var moduleQuery by remember { mutableStateOf("") }
     val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(context.packageName) == true
     val revision by LocalEventStore.revision.collectAsState()
     val eventCount = remember(revision) { LocalEventStore.read(context).length() }
@@ -427,8 +428,8 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     HologramBrain(Modifier.fillMaxWidth().height(145.dp))
                     Text("RANEEMATRONIX CORE", color = Gold, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                    Text("كل شيء تحت السيطرة.", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    Text("مركز موحّد لمراقبة الوحدات والإشعارات والعمليات المحلية.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
+                    Text("العقل الذي يحوّل الفكرة إلى خطة.", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                    Text("واجهة قيادة واحدة للوصول إلى المساعد والوحدات والأدوات المتاحة فعلياً على جهازك.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
                     Button(onClick = onStop, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = if (stopped) Green else Blood), shape = RoundedCornerShape(13.dp)) {
                         Icon(Icons.Default.PowerSettingsNew, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -443,11 +444,31 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
             MetricCard("الصلاحية", if (enabled) "مفعّلة" else "مطلوبة", Icons.Default.Security, Modifier.weight(1f), if (enabled) Green else Gold)
             MetricCard("التكاملات", "0 متصل", Icons.Default.Hub, Modifier.weight(1f), Blood)
         }
+        Card(colors = CardDefaults.cardColors(containerColor = Panel2), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Blue.copy(alpha = 0.3f), RoundedCornerShape(20.dp))) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("ابدأ من هنا", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("اختر مسارك، وسأوضح لك ما هو متاح وما يحتاج إلى استكمال.", color = Muted, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onOpen("ورم جيبتي") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Blood), shape = RoundedCornerShape(12.dp)) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("WORM GPT", fontSize = 11.sp)
+                    }
+                    OutlinedButton(onClick = { onOpen("DEV STUDIO") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                        Icon(Icons.Default.Code, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("DEV STUDIO", fontSize = 11.sp)
+                    }
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("وحدات RANEEMATRONIX", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             Text("${modules.size} وحدات", color = Gold, fontSize = 10.sp)
         }
-        modules.chunked(2).forEach { pair ->
+        OutlinedTextField(value = moduleQuery, onValueChange = { moduleQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Gold) },
+            placeholder = { Text("ابحث عن وحدة أو مختبر…", color = Muted) }, shape = RoundedCornerShape(15.dp),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Blood, unfocusedBorderColor = Line, focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Gold))
+        val visibleModules = modules.filter { it.title.contains(moduleQuery.trim(), ignoreCase = true) || it.subtitle.contains(moduleQuery.trim(), ignoreCase = true) }
+        if (visibleModules.isEmpty()) Text("ما لقيت وحدة بهذا الاسم. جرّب كلمة ثانية.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+        visibleModules.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { module ->
                     Card(
