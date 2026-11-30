@@ -43,15 +43,15 @@ test("owner can use the profile and every currently implemented data path", asyn
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "task-1"), { status: "QUEUED" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "task-1", "events", "event-1"), { type: "CREATED" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "projects", "project-1"), { name: "private project" }));
-  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "agents", "worm"), { enabled: true }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "agents", "worm"), { enabled: true, policyClass: "read_only" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "approvals", "approval-1"), { status: "PENDING" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "integrations", "local"), { enabled: false }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1"), { title: "WORM" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1", "messages", "message-1"), { role: "user", text: "hello" }));
   const artifact = doc(db, "users", OWNER_UID, "artifacts", "artifact-1");
-  await assertSucceeds(setDoc(artifact, { storagePath: "users/private" }));
+  await assertSucceeds(setDoc(artifact, { name: "artifact.txt", mimeType: "text/plain", sizeBytes: 7, sha256: "a".repeat(64), storagePath: "users/private" }));
   await assertSucceeds(deleteDoc(artifact));
-  await assertSucceeds(addDoc(collection(db, "users", OWNER_UID, "auditEvents"), { result: "SUCCESS" }));
+  await assertSucceeds(addDoc(collection(db, "users", OWNER_UID, "auditEvents"), { eventType: "TEST", actorUid: OWNER_UID, targetType: "task", targetId: "task-1", result: "SUCCESS", details: {} }));
   await assertSucceeds(addDoc(collection(db, "users", OWNER_UID, "notificationEvents"), { title: "Local opt-in event" }));
 });
 
@@ -97,4 +97,17 @@ test("owner cannot delete root profile or task records", async () => {
   await assertSucceeds(setDoc(task, { status: "QUEUED" }));
   await assertFails(deleteDoc(profile));
   await assertFails(deleteDoc(task));
+});
+
+test("documented records reject unexpected fields and invalid enum values", async () => {
+  const db = env.authenticatedContext(OWNER_UID).firestore();
+  await assertFails(setDoc(doc(db, "users", OWNER_UID, "projects", "bad"), {
+    name: "private project", unexpectedSecret: "must-not-be-stored"
+  }));
+  await assertFails(setDoc(doc(db, "users", OWNER_UID, "tasks", "bad"), {
+    title: "task", status: "ROOT_ACCESS"
+  }));
+  await assertFails(setDoc(doc(db, "users", OWNER_UID, "approvals", "bad"), {
+    status: "AUTO_APPROVED"
+  }));
 });
