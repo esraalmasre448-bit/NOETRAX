@@ -52,14 +52,14 @@ fun IntegrationModuleScreen(title: String, onBack: () -> Unit) {
         "واتساب" -> Icons.Default.Chat
         "صحتي" -> Icons.Default.MedicalServices
         "شام كاش" -> Icons.Default.AccountBalanceWallet
-        "مساعد NOETRAX" -> Icons.Default.AutoAwesome
+        "مساعد NOETRAX", "مساعد رَنيماترونيكس" -> Icons.Default.AutoAwesome
         else -> Icons.Default.Security
     }
     val status = when (title) {
         "واتساب" -> "تطبيق الهاتف: تشغيل مباشر متاح إذا كان مثبتاً • Cloud API: غير مربوط"
         "صحتي" -> "فتح التطبيق: متاح إذا كان مثبتاً • API: يحتاج مواصفات ربط من مالك صحتي"
         "شام كاش" -> "طلب واجهة API الرسمية: متاح • التحقق الآلي: غير مفعّل"
-        "مساعد NOETRAX" -> "محرك الذكاء الرئيسي هو WORM GPT عبر Worker؛ إعداد الاتصال مطلوب على الجهاز"
+        "مساعد NOETRAX", "مساعد رَنيماترونيكس" -> "المساعد الصوتي يعمل عند استدعاء Android بعد منح إذن الميكروفون وضبط WORM GPT"
         else -> "غير متصل"
     }
     Column(
@@ -93,7 +93,7 @@ fun IntegrationModuleScreen(title: String, onBack: () -> Unit) {
                     "واتساب" -> WhatsAppActions(context)
                     "صحتي" -> SehatiActions(context)
                     "شام كاش" -> ShamCashActions(context)
-                    "مساعد NOETRAX" -> AssistantInfo()
+                    "مساعد NOETRAX", "مساعد رَنيماترونيكس" -> AssistantInfo()
                     else -> Text("لا توجد وظيفة خارجية موصولة لهذه الوحدة.", color = HubMuted)
                 }
             }
@@ -182,13 +182,13 @@ private fun ShamCashActions(context: Context) {
 
 @Composable
 private fun AssistantInfo() {
-    Text("مساعد NOETRAX", color = Color.White, fontWeight = FontWeight.Bold)
+    Text("مساعد رَنيماترونيكس", color = Color.White, fontWeight = FontWeight.Bold)
     Text(
-        "محرك الذكاء الفعلي داخل رَنيماترونيكس هو WORM GPT، ويعمل عبر Worker خاص مع نموذج Gemini. افتح قسم «ورم جيبتي» لإرسال الأسئلة والملفات وتلقي ردود العقول المتخصصة.",
+        "المساعد الصوتي يعمل عند استدعاء رَنيماترونيكس من Android وبعد منح إذن الميكروفون. يرسل الكلام إلى WORM GPT عبر Worker ويعرض الرد وينطقه، ويحفظ المحادثة في Firestore عند توفر الاتصال.",
         color = HubMuted, fontSize = 12.sp, lineHeight = 21.sp
     )
     Text(
-        "هذه الصفحة تعريفية فقط؛ إعداد الخادم وكلمة مروره يتمان من شاشة WORM GPT، ولا توجد مفاتيح AI داخل APK.",
+        "لا يعمل بكلمة تنبيه في الخلفية ولا ينفّذ إجراءات على الهاتف حالياً. عيّنه كمساعد Android واضبط الخادم من شاشة WORM GPT، ولا توجد مفاتيح AI داخل APK.",
         color = HubGold, fontSize = 11.sp
     )
 }
