@@ -29,7 +29,28 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Collect build diagnostics
+        if: failure()
+        run: |
+          mkdir -p build-diagnostics
+          gradle --version > build-diagnostics/gradle-version.txt 2>&1 || true
+          find app/build/reports -type f -maxdepth 5 -print 2>/dev/null > build-diagnostics/report-files.txt || true
+          find app/build/outputs -type f -maxdepth 5 -print 2>/dev/null > build-diagnostics/output-files.txt || true
+          find app/build -type f \\( -name '*.txt' -o -name '*.xml' -o -name '*.html' \\) -maxdepth 6 -print 2>/dev/null | head -200 > build-diagnostics/available-reports.txt || true
+
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: raneematronix-build-diagnostics-${{ github.run_number }}
+          path: |
+            app/build/reports/
+            app/build/outputs/
+            build-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Verify APK exists
         run: test -s app/build/outputs/apk/debug/*.apk
