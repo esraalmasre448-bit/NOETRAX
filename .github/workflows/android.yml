@@ -86,8 +86,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$NOETRAX_SIGNING_PASSPHRASE" ]]; then
-            echo "::notice::Signed release not built: add the single NOETRAX_SIGNING_PASSPHRASE Actions secret."
-            exit 0
+            echo "::error::Signed release cannot be published. Configure the NOETRAX_SIGNING_PASSPHRASE Actions secret before building a production release."
+            exit 1
           fi
 
           encrypted="signing/noetrax-release.jks.gpg"
