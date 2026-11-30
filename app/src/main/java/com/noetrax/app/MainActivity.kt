@@ -164,7 +164,7 @@ private fun BrandMark(markSize: androidx.compose.ui.unit.Dp) {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text("N", color = Gold, fontSize = (markSize.value * 0.55f).sp, fontWeight = FontWeight.Black, lineHeight = (markSize.value * 0.62f).sp)
+            Text("R", color = Gold, fontSize = (markSize.value * 0.55f).sp, fontWeight = FontWeight.Black, lineHeight = (markSize.value * 0.62f).sp)
             Box(Modifier.width(markSize * 0.46f).height(2.dp).background(Blood))
         }
         Canvas(Modifier.matchParentSize()) {
@@ -202,7 +202,7 @@ private fun HologramBrain(modifier: Modifier = Modifier) {
         val u = size.minDimension * 0.235f * pulse
         val red = Color(0xFFFF263F)
         val hot = Color(0xFFFF7180)
-        val blue = Color(0xFF65CFFF)
+        val blue = Color(0xFFB56CFF)
         val gold = Color(0xFFFFD58A)
         val center = androidx.compose.ui.geometry.Offset(cx, cy)
 
@@ -332,12 +332,13 @@ private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Uni
             Spacer(Modifier.height(24.dp))
             Text(
                 when (phase) {
-                    0 -> "إيقاظ النواة الذكية"
-                    1 -> "فحص الأنظمة المحلية"
-                    2 -> "تهيئة مركز القيادة"
-                    3 -> "مزامنة الوحدات المتاحة"
-                    4 -> "التحقق من الصلاحيات"
-                    else -> "النظام جاهز — بانتظار ربط الخدمات"
+                    0 -> "استدعاء رَنيماترونيكس…"
+                    1 -> "إيقاظ النواة العصبية"
+                    2 -> "فتح بوابة مركز القيادة"
+                    3 -> "فحص الوحدات والأنظمة المحلية"
+                    4 -> "تأمين الجلسة والتحقق من الصلاحيات"
+                    5 -> "تهيئة مساحة العمل الخاصة بك"
+                    else -> "تم الإقلاع — بانتظار أوامرك"
                 },
                 color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center
             )
@@ -346,7 +347,7 @@ private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Uni
                 repeat(6) { index -> Box(Modifier.size(if (phase >= index) 8.dp else 6.dp).clip(CircleShape).background(if (phase >= index) Blood else Line)) }
             }
             Spacer(Modifier.height(20.dp))
-            Text("ذكاء يتجاوز الحدود", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+            Text("أنا رنيماترونيكس. فكرتك تبدأ هنا… والتنفيذ لا يُعلن قبل التحقق.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
         }
         TextButton(onClick = onSkip, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) { Text("تخطي المقدمة", color = Gold) }
     }
