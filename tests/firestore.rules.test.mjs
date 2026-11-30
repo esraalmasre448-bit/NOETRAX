@@ -48,7 +48,9 @@ test("owner can use the profile and every currently implemented data path", asyn
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "integrations", "local"), { enabled: false }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1"), { title: "WORM" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1", "messages", "message-1"), { role: "user", text: "hello" }));
-  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "artifacts", "artifact-1"), { storagePath: "users/private" }));
+  const artifact = doc(db, "users", OWNER_UID, "artifacts", "artifact-1");
+  await assertSucceeds(setDoc(artifact, { storagePath: "users/private" }));
+  await assertSucceeds(deleteDoc(artifact));
   await assertSucceeds(addDoc(collection(db, "users", OWNER_UID, "auditEvents"), { result: "SUCCESS" }));
   await assertSucceeds(addDoc(collection(db, "users", OWNER_UID, "notificationEvents"), { title: "Local opt-in event" }));
 });
