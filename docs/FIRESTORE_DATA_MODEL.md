@@ -77,6 +77,26 @@ Optional cloud sync only after explicit user opt-in and privacy review.
 - `syncConsentVersion`: string
 Current release remains local-only; do not write this collection from the notification listener yet.
 
+
+### `users/{uid}/conversations/{conversationId}`
+WORM GPT conversation metadata.
+- `title`, `lastMessagePreview`: string
+- `createdAt`, `updatedAt`: Timestamp
+
+Subcollection `users/{uid}/conversations/{conversationId}/messages/{messageId}`:
+- `role`: user | assistant | system | agent
+- `text`: string
+- `attachmentRefs`: array of secured artifact references
+- `createdAt`: Timestamp
+
+### `users/{uid}/artifacts/{artifactId}`
+Metadata only for objects stored in a separately secured object store.
+- `name`, `mimeType`, `sha256`: string
+- `sizeBytes`: integer
+- `storagePath`: optional opaque object-store path
+- `createdAt`: Timestamp
+Do not store raw binary files in Firestore documents.
+
 ### `users/{uid}/projects/{projectId}`
 DEV STUDIO / APP LAB project metadata.
 - `name`, `platform`, `status`: string
@@ -85,7 +105,7 @@ DEV STUDIO / APP LAB project metadata.
 Project source files and APKs belong in a secured artifact store, not Firestore documents.
 
 ## Not implemented by this schema
-Model inference, agent execution, remote device access, cyber scanning, build workers, vault encryption/key recovery, chat, billing, and multi-user tenancy are not implemented merely by creating these collections. Each needs its own backend contract, threat model, and tests.
+Model inference, agent execution, remote device access, cyber scanning, build workers, vault encryption/key recovery, billing, and multi-user tenancy are not implemented merely by creating these collections. The Android client now has an initial Firestore repository and WORM conversation persistence, plus a workspace UI for basic task/project CRUD; this does not implement the execution engines. Each needs its own backend contract, threat model, and tests.
 
 ## Deployment checklist
 1. Firebase project ID and owner UID have been supplied for the intended project; confirm the Firebase Authentication account is still active.
