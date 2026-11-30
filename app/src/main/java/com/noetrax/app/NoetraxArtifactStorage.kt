@@ -80,4 +80,18 @@ class NoetraxArtifactStorage(
         }
         return storage.reference.child(storagePath).downloadUrl
     }
+
+    fun delete(artifactId: String, storagePath: String): Task<Void> {
+        require(storagePath.startsWith("users/$uid/artifacts/")) {
+            "مسار الملف لا يخص حساب المالك"
+        }
+        val metadataRef = firestore.collection("users").document(uid)
+            .collection("artifacts").document(artifactId)
+        return storage.reference.child(storagePath).delete().continueWithTask { deleteTask ->
+            if (!deleteTask.isSuccessful) {
+                throw deleteTask.exception ?: IllegalStateException("تعذر حذف الملف")
+            }
+            metadataRef.delete()
+        }
+    }
 }
