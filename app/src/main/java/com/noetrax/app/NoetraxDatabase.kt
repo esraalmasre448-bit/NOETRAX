@@ -271,6 +271,11 @@ class NoetraxDatabase(
             if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
         }
 
+    fun listenArtifacts(onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
+        collection("artifacts").orderBy("createdAt", Query.Direction.DESCENDING).addSnapshotListener { snapshot, error ->
+            if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
+        }
+
     fun listenMessages(conversationId: String, onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
         collection("conversations").document(conversationId).collection("messages")
             .orderBy("createdAt", Query.Direction.ASCENDING)
