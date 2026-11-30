@@ -2,7 +2,7 @@ name: RANEEMATRONIX Android CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/raneematronix-foundation" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
