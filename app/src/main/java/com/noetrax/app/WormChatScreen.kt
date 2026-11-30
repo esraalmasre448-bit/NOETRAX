@@ -62,6 +62,7 @@ fun WormChatScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf(if (WormAiClient.isConfigured(context)) "إعداد الاتصال محفوظ محلياً" else "الخادم يحتاج إعداداً أولياً") }
     var response by remember { mutableStateOf("أنا ورم جيبتي. لا تنتظر مني مجاملة؛ أعطني مهمة تستحق التنفيذ.") }
     var delegated by remember { mutableStateOf(emptyList<String>()) }
+    var agentReports by remember { mutableStateOf(emptyList<WormAgentReport>()) }
     var selectedFile by remember { mutableStateOf<Uri?>(null) }
     var selectedName by remember { mutableStateOf("") }
     var filePrompt by remember { mutableStateOf("افحص الملف واشرح محتواه ومخاطره وما يمكن فعله به.") }
@@ -134,6 +135,7 @@ fun WormChatScreen(onBack: () -> Unit) {
                                 val result = WormAiClient.ask(context, message.trim())
                                 response = result.answer
                                 delegated = result.delegatedTo
+                                agentReports = result.agentReports
                                 message = ""
                             } catch (error: Exception) { response = error.message ?: "تعذر تنفيذ الطلب" }
                             busy = false
@@ -165,6 +167,7 @@ fun WormChatScreen(onBack: () -> Unit) {
                                 val result = WormAiClient.analyzeFile(context, uri, filePrompt)
                                 response = result.answer
                                 delegated = result.delegatedTo
+                                agentReports = result.agentReports
                                 status = result.analysisStatus ?: "اكتمل التحليل"
                                 selectedFile = null
                                 selectedName = ""
@@ -189,6 +192,14 @@ fun WormChatScreen(onBack: () -> Unit) {
                 Text("تقرير ورم جيبتي", color = WormViolet, fontWeight = FontWeight.Bold)
                 if (delegated.isNotEmpty()) Text("العقول المكلّفة: " + delegated.joinToString(" • "), color = WormGold, fontSize = 11.sp)
                 Text(response, color = Color.White, fontSize = 13.sp, lineHeight = 21.sp)
+                agentReports.forEach { report ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1D28)), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(report.agent, color = WormViolet, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(report.result ?: report.error ?: "لم يصل تقرير من هذا العقل", color = WormMuted, fontSize = 11.sp, lineHeight = 18.sp)
+                        }
+                    }
+                }
             }
         }
         Spacer(Modifier.height(20.dp))
