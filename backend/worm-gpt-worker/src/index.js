@@ -10,7 +10,7 @@ const AGENTS = {
   DATA: "DATA AI",
   SUHRIM: "SUHRIM AI"
 };
-const MODEL_FALLBACK = "gemini-2.5-flash";
+const MODEL_FALLBACK = "gemini-3.8-flash";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const ALLOWED_MIME = new Set([
   "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif",
