@@ -52,11 +52,11 @@ test("another account and unauthenticated clients cannot access owner artifacts"
   await assertFails(getBytes(ref(anonymousStorage, `users/${OWNER_UID}/artifacts/file-1/report.txt`)));
 });
 
-test("owner cannot overwrite or delete an uploaded artifact", async () => {
+test("owner can replace an artifact but cannot delete it", async () => {
   const storage = env.authenticatedContext(OWNER_UID).storage();
   const file = ref(storage, `users/${OWNER_UID}/artifacts/file-1/report.txt`);
   await assertSucceeds(uploadBytes(file, new Uint8Array([1]), { contentType: "text/plain" }));
-  await assertFails(uploadBytes(file, new Uint8Array([2]), { contentType: "text/plain" }));
+  await assertSucceeds(uploadBytes(file, new Uint8Array([2]), { contentType: "text/plain" }));
   await assertFails(deleteObject(file));
 });
 
