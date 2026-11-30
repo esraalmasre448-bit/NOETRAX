@@ -91,10 +91,10 @@ private fun FirebaseAccountScreen(auth: FirebaseAuth) {
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_noetrax_launcher),
-                    contentDescription = "NOETRAX",
+                    contentDescription = "RANEEMATRONIX",
                     modifier = Modifier.size(92.dp)
                 )
-                Text("NOETRAX", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                Text("RANEEMATRONIX", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                 Text("BEYOND INTELLIGENCE  •  BEYOND LIMITS", color = AuthGold, fontSize = 8.sp, letterSpacing = 1.sp)
                 Text("لوحة القيادة الشخصية — دخول المالك فقط", color = AuthMuted, fontSize = 12.sp)
                 Text("تسجيل الدخول", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -138,7 +138,7 @@ private fun FirebaseAccountScreen(auth: FirebaseAuth) {
                                             error = "تعذّر تسجيل الدخول. تحقق من بيانات المالك وحاول مجدداً."
                                         } else if (auth.currentUser?.uid != OWNER_UID) {
                                             auth.signOut()
-                                            error = "هذا الحساب غير مخوّل للدخول إلى NOETRAX."
+                                            error = "هذا الحساب غير مخوّل للدخول إلى RANEEMATRONIX."
                                         }
                                     }
                             }
