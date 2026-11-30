@@ -25,7 +25,7 @@ npx wrangler deploy
 ## Important implementation truth
 The specialist agents are role-isolated calls to the same configured Gemini model, not ten independent model providers. They do not have direct access to other Android apps or phone files. They can only act through explicit, implemented tools and permissions.
 
-Gemini-hosted media files are provider-managed and temporary; review Google's current retention terms before sending sensitive content. Do not upload private medical, financial, identity, or third-party data without considering the consequences.
+After analysis, the Worker attempts to delete the temporary Gemini-hosted file. If deletion fails, provider-side expiry remains the fallback. Review Google's current retention terms before sending sensitive content. Do not upload private medical, financial, identity, or third-party data without considering the consequences.
 
 ### APK handling — not yet a full APK lab
 For APKs, this Worker currently calculates SHA-256 and reports that deeper static analysis is not configured. It does NOT execute, decompile, patch, re-sign or build APKs. The next backend milestone is an isolated disposable analyzer/build runner with APKTool/JADX/aapt/apksigner, strict CPU/memory/time limits, no network by default, and owner-authorized source/project inputs. Never execute an unknown APK on the phone or gateway Worker.
