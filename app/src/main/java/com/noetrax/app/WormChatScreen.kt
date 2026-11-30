@@ -152,7 +152,7 @@ fun WormChatScreen(onBack: () -> Unit) {
         Card(colors = CardDefaults.cardColors(containerColor = WormPanel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("مختبر الصور والملفات والفيديو", color = WormGold, fontWeight = FontWeight.Bold)
-                Text("اختر ملفاً من منتقي Android. الحد الحالي 20 MB. لا يتم الوصول إلى بقية ملفات الهاتف دون اختيارك.", color = WormMuted, fontSize = 11.sp, lineHeight = 18.sp)
+                Text("اختر الملف بنفسك من منتقي Android (حتى 20 MB). سيُرسل إلى Google Gemini عبر الخادم لتحليله؛ لا ترسل كلمات مرور أو بيانات شديدة الحساسية. لا يتم الوصول إلى بقية ملفات الهاتف.", color = WormGold, fontSize = 11.sp, lineHeight = 18.sp)
                 OutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
                     Icon(Icons.Default.AttachFile, contentDescription = null)
                     Text(if (selectedName.isBlank()) "اختيار صورة / فيديو / ملف / APK" else "الملف: $selectedName")
