@@ -17,6 +17,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +39,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -159,27 +162,18 @@ private fun NoetraxApp(permissionVersion: Int) {
 
 @Composable
 private fun BrandMark(markSize: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier.size(markSize).clip(RoundedCornerShape(markSize * 0.22f))
-            .background(Brush.linearGradient(listOf(Color(0xFF29151B), Color(0xFF0C1018), Color(0xFF21190F))))
-            .border(1.dp, Gold.copy(alpha = 0.72f), RoundedCornerShape(markSize * 0.22f)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text("R", color = Gold, fontSize = (markSize.value * 0.55f).sp, fontWeight = FontWeight.Black, lineHeight = (markSize.value * 0.62f).sp)
-            Box(Modifier.width(markSize * 0.46f).height(2.dp).background(Blood))
-        }
-        Canvas(Modifier.matchParentSize()) {
-            drawLine(Blood, androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.73f), androidx.compose.ui.geometry.Offset(size.width * 0.94f, size.height * 0.25f), (markSize.value * 0.026f).dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            drawCircle(Gold, (markSize.value * 0.025f).dp.toPx(), androidx.compose.ui.geometry.Offset(size.width * 0.91f, size.height * 0.27f))
-        }
-    }
+    Image(
+        painter = painterResource(id = R.drawable.raneematronix_external_logo),
+        contentDescription = "RANEEMATRONIX",
+        modifier = Modifier.size(markSize),
+        contentScale = ContentScale.Fit
+    )
 }
 
 @Composable
 private fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        BrandMark(44.dp)
+        BrandMark(54.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("RANEEMATRONIX", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
@@ -327,7 +321,7 @@ private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Uni
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(270.dp).scale(pulse)) { HologramBrain(Modifier.fillMaxSize()) }
             Spacer(Modifier.height(4.dp))
-            BrandMark(78.dp)
+            BrandMark(132.dp)
             Spacer(Modifier.height(18.dp))
             Text("RANEEMATRONIX", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
             Text("BEYOND INTELLIGENCE  •  BEYOND LIMITS", color = Gold, fontSize = 9.sp, letterSpacing = 1.sp)
