@@ -86,6 +86,7 @@ fun WormChatScreen(onBack: () -> Unit) {
                 Text("😈 ورم جيبتي", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
                 Text("القائد الأعلى • يوزّع المهام على العقول المتخصصة ويراجع نتائجها", color = WormViolet, fontSize = 12.sp)
                 Text("شخصية جريئة، ناقدة، ومباشرة. لا يدّعي تنفيذ شيء قبل تأكيده.", color = WormMuted, fontSize = 11.sp)
+                Text("تنبيه خصوصية: رسائلك وملفاتك تُرسل إلى Google Gemini عبر الخادم. لا تستخدم المفتاح المجاني مع معلومات حساسة.", color = WormGold, fontSize = 10.sp, lineHeight = 16.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = WormPanel), shape = RoundedCornerShape(18.dp)) {
