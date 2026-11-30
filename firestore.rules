@@ -12,68 +12,138 @@ service cloud.firestore {
         && uid == "ZZK2wGHUDmUXDcZlilVbEkeJj5v2";
     }
 
-    // The owner profile is the only root document exposed to the Android client.
+    function onlyFields(data, allowed) {
+      return data.keys().hasOnly(allowed);
+    }
+
     match /users/{uid} {
-      allow read, create, update: if isOwner(uid);
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && onlyFields(request.resource.data, [
+          "displayName", "locale", "preferences", "createdAt", "updatedAt"
+        ]);
       allow delete: if false;
 
       match /tasks/{taskId} {
-        allow read, create, update: if isOwner(uid);
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "title", "objective", "agentId", "agentVersion", "status", "scope",
+            "inputRefs", "idempotencyKey", "createdAt", "updatedAt",
+            "startedAt", "finishedAt", "summary", "errorCode"
+          ])
+          && request.resource.data.status in [
+            "DRAFT", "VALIDATING", "AWAITING_APPROVAL", "QUEUED",
+            "RUNNING", "VERIFYING", "SUCCEEDED", "FAILED", "CANCELLED"
+          ];
         allow delete: if false;
 
         match /events/{eventId} {
-          allow read, create: if isOwner(uid);
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && onlyFields(request.resource.data, [
+              "type", "message", "toStatus", "fromStatus", "createdAt",
+              "traceId", "errorCode"
+            ]);
           allow update, delete: if false;
         }
       }
 
       match /projects/{projectId} {
-        allow read, create, update: if isOwner(uid);
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "name", "platform", "status", "artifactRefs", "createdAt", "updatedAt"
+          ]);
         allow delete: if false;
       }
 
       match /agents/{agentId} {
-        allow read, create, update: if isOwner(uid);
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "name", "version", "capabilities", "policyClass", "enabled", "updatedAt"
+          ])
+          && request.resource.data.policyClass in [
+            "read_only", "workspace_write", "external_side_effect"
+          ];
         allow delete: if false;
       }
 
       match /approvals/{approvalId} {
-        allow read, create, update: if isOwner(uid);
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "taskId", "actionSummary", "targetSummary", "status",
+            "createdAt", "expiresAt", "decidedAt", "decisionByUid"
+          ])
+          && request.resource.data.status in [
+            "PENDING", "APPROVED", "REJECTED", "EXPIRED"
+          ];
         allow delete: if false;
       }
 
       match /integrations/{integrationId} {
-        allow read, create, update: if isOwner(uid);
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "provider", "displayName", "enabled", "scopes", "updatedAt"
+          ]);
         allow delete: if false;
       }
 
       match /conversations/{conversationId} {
-        allow read, create, update: if isOwner(uid);
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "title", "lastMessagePreview", "createdAt", "updatedAt"
+          ]);
         allow delete: if false;
 
         match /messages/{messageId} {
-          allow read, create: if isOwner(uid);
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && onlyFields(request.resource.data, [
+              "role", "text", "attachmentRefs", "createdAt"
+            ])
+            && request.resource.data.role in ["user", "assistant", "system", "agent"];
           allow update, delete: if false;
         }
       }
 
       match /artifacts/{artifactId} {
-        allow read, create, update, delete: if isOwner(uid);
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "name", "mimeType", "sizeBytes", "sha256", "storagePath", "createdAt"
+          ])
+          && request.resource.data.sizeBytes is int
+          && request.resource.data.sizeBytes > 0
+          && request.resource.data.sizeBytes <= 20 * 1024 * 1024;
       }
 
-      // Append-only event collections: the client may add and read, never rewrite or erase.
       match /auditEvents/{eventId} {
-        allow read, create: if isOwner(uid);
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "eventType", "actorUid", "targetType", "targetId",
+            "createdAt", "result", "details"
+          ])
+          && request.resource.data.actorUid == uid
+          && request.resource.data.result in ["SUCCESS", "DENIED", "FAILED"];
         allow update, delete: if false;
       }
 
       match /notificationEvents/{eventId} {
-        allow read, create: if isOwner(uid);
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "sourcePackage", "title", "body", "receivedAt", "syncConsentVersion"
+          ]);
         allow update, delete: if false;
       }
     }
 
-    // Deny every unlisted collection and every other account.
     match /{document=**} {
       allow read, write: if false;
     }
