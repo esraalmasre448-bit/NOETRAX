@@ -2,9 +2,24 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // NOETRAX currently has no configured Firebase data model.
-    // Deny every client request until collections, ownership checks,
-    // authentication claims, and server-only fields are specified and tested.
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Single-owner mode: all application data is isolated below users/{uid}.
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      match /{document=**} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // Deny every path outside the authenticated owner's data tree.
     match /{document=**} {
       allow read, write: if false;
     }
