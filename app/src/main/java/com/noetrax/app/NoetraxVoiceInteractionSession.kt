@@ -45,7 +45,7 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
     override fun onCreateContentView(): View {
         textToSpeech = TextToSpeech(appContext) { result ->
             if (result == TextToSpeech.SUCCESS) {
-                textToSpeech?.language = Locale("ar")
+                textToSpeech?.setLanguage(Locale("ar"))
             }
         }
 
