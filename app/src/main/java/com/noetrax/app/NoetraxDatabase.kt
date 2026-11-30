@@ -59,12 +59,19 @@ class NoetraxDatabase(
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        return ref.set(data).continueWithTask { task ->
-            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ المهمة")
-            appendTaskEvent(ref.id, "CREATED", null, status, "تم إنشاء المهمة").continueWith {
-                if (!it.isSuccessful) throw it.exception ?: IllegalStateException("تعذر حفظ سجل المهمة")
-                ref
-            }
+        val eventRef = ref.collection("events").document()
+        val batch = db.batch()
+        batch.set(ref, data)
+        batch.set(eventRef, mapOf(
+            "type" to "CREATED",
+            "message" to "تم إنشاء المهمة",
+            "toStatus" to status,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "traceId" to ref.id
+        ))
+        return batch.commit().continueWith { task ->
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ المهمة وسجلها")
+            ref
         }
     }
 
@@ -125,7 +132,7 @@ class NoetraxDatabase(
         )
     }
 
-    fun createApproval(taskId: String, actionSummary: String, targetSummary: String, expiresAt: Any? = null): DocumentReference {
+    fun createApproval(taskId: String, actionSummary: String, targetSummary: String, expiresAt: Any? = null): Task<DocumentReference> {
         val ref = collection("approvals").document()
         val data = mutableMapOf<String, Any>(
             "taskId" to taskId,
@@ -135,8 +142,10 @@ class NoetraxDatabase(
             "createdAt" to FieldValue.serverTimestamp()
         )
         if (expiresAt != null) data["expiresAt"] = expiresAt
-        ref.set(data)
-        return ref
+        return ref.set(data).continueWith { task ->
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ طلب الموافقة")
+            ref
+        }
     }
 
     fun decideApproval(approvalId: String, approved: Boolean): Task<Void> =
