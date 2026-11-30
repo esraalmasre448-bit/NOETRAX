@@ -1,27 +1,194 @@
 package com.noetrax.app
 
+import android.Manifest
 import android.content.Context
-import android.graphics.Color
-import android.service.voice.VoiceInteractionSession
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
+import android.service.voice.VoiceInteractionSession
+import android.graphics.Color
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
- * Minimal assistant surface. Voice capture is not started in the background;
- * it will be added behind an explicit user invocation and microphone grant.
+ * Voice surface shown only after the owner explicitly invokes the Android assistant.
+ * The microphone is never kept open in the background. Voice requests are sent to
+ * the configured WORM GPT Worker; no device actions are executed by this session.
  */
 class NoetraxVoiceInteractionSession(private val appContext: Context) :
     VoiceInteractionSession(appContext) {
 
+    private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var statusView: TextView? = null
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var textToSpeech: TextToSpeech? = null
+    private var pendingStart = false
+
     override fun onCreateContentView(): View {
-        return TextView(appContext).apply {
-            text = "رَنيماترونيكس\nالمساعد جاهز — افتح التطبيق للتحدث"
-            setTextColor(Color.WHITE)
-            textSize = 20f
+        textToSpeech = TextToSpeech(appContext) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                textToSpeech?.language = Locale("ar")
+            }
+        }
+
+        val layout = LinearLayout(appContext).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(32, 48, 32, 48)
+            setPadding(40, 56, 40, 56)
             setBackgroundColor(Color.rgb(12, 14, 22))
         }
+        val title = TextView(appContext).apply {
+            text = "رَنيماترونيكس"
+            setTextColor(Color.WHITE)
+            textSize = 25f
+            gravity = Gravity.CENTER
+        }
+        statusView = TextView(appContext).apply {
+            text = "المساعد جاهز. ناديتني من Android؛ احكي وأنا برد عليك."
+            setTextColor(Color.rgb(228, 190, 112))
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setPadding(0, 28, 0, 28)
+        }
+        val listenButton = Button(appContext).apply {
+            text = "إعادة الاستماع"
+            setOnClickListener { startListening() }
+        }
+        val note = TextView(appContext).apply {
+            text = "الاستماع يبدأ عند استدعاء المساعد أو ضغط الزر فقط. لا أنفّذ أوامر على الهاتف في هذا الإصدار."
+            setTextColor(Color.LTGRAY)
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setPadding(0, 22, 0, 0)
+        }
+        layout.addView(title)
+        layout.addView(statusView)
+        layout.addView(listenButton)
+        layout.addView(note)
+
+        if (pendingStart) {
+            layout.post { startListening() }
+            pendingStart = false
+        }
+        return layout
+    }
+
+    override fun onShow(args: Bundle?, showFlags: Int) {
+        super.onShow(args, showFlags)
+        if (statusView == null) pendingStart = true else statusView?.post { startListening() }
+    }
+
+    override fun onHide() {
+        speechRecognizer?.cancel()
+        super.onHide()
+    }
+
+    private fun startListening() {
+        val status = statusView ?: return
+        if (appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            status.text = "فعّل إذن الميكروفون من التطبيق أولاً، ثم استدعِ المساعد من جديد."
+            return
+        }
+        if (!WormAiClient.isConfigured(appContext)) {
+            status.text = "افتح التطبيق واضبط اتصال WORM GPT وكلمة مرور الخادم أولاً."
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(appContext)) {
+            status.text = "خدمة التعرف على الكلام غير متاحة على هذا الهاتف."
+            return
+        }
+
+        try {
+            if (speechRecognizer == null) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(appContext).apply {
+                    setRecognitionListener(object : RecognitionListener {
+                        override fun onReadyForSpeech(params: Bundle?) {
+                            statusView?.text = "سامعتك… احكي الآن"
+                        }
+
+                        override fun onBeginningOfSpeech() {
+                            statusView?.text = "عم اسمعك…"
+                        }
+
+                        override fun onRmsChanged(rmsdB: Float) = Unit
+                        override fun onBufferReceived(buffer: ByteArray?) = Unit
+                        override fun onEndOfSpeech() {
+                            statusView?.text = "وصلني صوتك، عم جهّز الرد…"
+                        }
+
+                        override fun onError(error: Int) {
+                            statusView?.text = when (error) {
+                                SpeechRecognizer.ERROR_NO_MATCH,
+                                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "ما التقطت كلام واضح. اضغط إعادة الاستماع."
+                                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "إذن الميكروفون غير ممنوح."
+                                else -> "تعذّر التعرف على الكلام ($error). اضغط إعادة الاستماع."
+                            }
+                        }
+
+                        override fun onResults(results: Bundle?) {
+                            val spoken = results
+                                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                ?.firstOrNull()
+                                ?.trim()
+                                .orEmpty()
+                            if (spoken.isBlank()) {
+                                statusView?.text = "ما وصلني كلام واضح. جرّب مرة ثانية."
+                                return
+                            }
+                            statusView?.text = "أنت: $spoken\nعم اسأل ورم جيبتي…"
+                            sessionScope.launch {
+                                try {
+                                    val reply = WormAiClient.ask(appContext, spoken).answer
+                                    statusView?.text = reply
+                                    textToSpeech?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "raneem-reply")
+                                } catch (error: Exception) {
+                                    val message = error.message ?: "تعذّر الاتصال بورم جيبتي."
+                                    statusView?.text = message
+                                    textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "raneem-error")
+                                }
+                            }
+                        }
+
+                        override fun onPartialResults(partialResults: Bundle?) = Unit
+                        override fun onEvent(eventType: Int, params: Bundle?) = Unit
+                    })
+                }
+            }
+
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            status.text = "عم افتح الميكروفون…"
+            speechRecognizer?.startListening(intent)
+        } catch (error: Exception) {
+            status.text = error.message ?: "تعذّر تشغيل الميكروفون."
+        }
+    }
+
+    override fun onDestroy() {
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
+        sessionScope.cancel()
+        super.onDestroy()
     }
 }
