@@ -21,6 +21,7 @@ service firebase.storage {
         && request.resource.size > 0
         && request.resource.size <= 20 * 1024 * 1024
         && request.resource.contentType != null;
+      allow delete: if isOwner(uid);
     }
 
     match /{allPaths=**} {
