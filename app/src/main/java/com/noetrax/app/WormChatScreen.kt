@@ -63,6 +63,7 @@ fun WormChatScreen(onBack: () -> Unit) {
     var response by remember { mutableStateOf("أنا ورم جيبتي. لا تنتظر مني مجاملة؛ أعطني مهمة تستحق التنفيذ.") }
     var delegated by remember { mutableStateOf(emptyList<String>()) }
     var agentReports by remember { mutableStateOf(emptyList<WormAgentReport>()) }
+    var fileHash by remember { mutableStateOf("") }
     var selectedFile by remember { mutableStateOf<Uri?>(null) }
     var selectedName by remember { mutableStateOf("") }
     var filePrompt by remember { mutableStateOf("افحص الملف واشرح محتواه ومخاطره وما يمكن فعله به.") }
@@ -137,6 +138,7 @@ fun WormChatScreen(onBack: () -> Unit) {
                                 response = result.answer
                                 delegated = result.delegatedTo
                                 agentReports = result.agentReports
+                                fileHash = ""
                                 message = ""
                             } catch (error: Exception) { response = error.message ?: "تعذر تنفيذ الطلب" }
                             busy = false
@@ -169,6 +171,7 @@ fun WormChatScreen(onBack: () -> Unit) {
                                 response = result.answer
                                 delegated = result.delegatedTo
                                 agentReports = result.agentReports
+                                fileHash = result.sha256.orEmpty()
                                 status = result.analysisStatus ?: "اكتمل التحليل"
                                 selectedFile = null
                                 selectedName = ""
@@ -192,6 +195,7 @@ fun WormChatScreen(onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("تقرير ورم جيبتي", color = WormViolet, fontWeight = FontWeight.Bold)
                 if (delegated.isNotEmpty()) Text("العقول المكلّفة: " + delegated.joinToString(" • "), color = WormGold, fontSize = 11.sp)
+                if (fileHash.isNotBlank()) Text("SHA-256: $fileHash", color = WormGold, fontSize = 10.sp, lineHeight = 16.sp)
                 Text(response, color = Color.White, fontSize = 13.sp, lineHeight = 21.sp)
                 agentReports.forEach { report ->
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1D28)), shape = RoundedCornerShape(12.dp)) {
