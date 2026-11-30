@@ -5,7 +5,7 @@ This Worker is a private backend for the owner-only RANEEMATRONIX app. It keeps 
 ## Secrets (Cloudflare Worker encrypted secrets)
 - `GEMINI_API_KEY`: Google AI Studio API key.
 - `WORM_OWNER_PASSWORD`: a unique random password of at least 32 characters. Do not reuse account passwords.
-- Optional variable: `GEMINI_MODEL` (defaults to `gemini-2.5-flash`).
+- Optional variable: `GEMINI_MODEL` (defaults to `gemini-3.8-flash`).
 
 Never commit secrets or paste them into chat/GitHub. The Android app stores the owner gateway password encrypted with Android Keystore.
 
