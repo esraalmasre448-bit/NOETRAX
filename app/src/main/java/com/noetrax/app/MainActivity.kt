@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
 private data class Module(val title: String, val subtitle: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val state: String)
 
 private val modules = listOf(
+    Module("ورم جيبتي", "القائد الأعلى وتنسيق العقول المتخصصة", Icons.Default.AutoAwesome, "قيد التوصيل"),
     Module("مساعد رَنيماترونيكس", "العقل المركزي وتنسيق المهام", Icons.Default.AutoAwesome, "قيد البناء"),
     Module("DEV STUDIO", "بيئة تطوير وبناء التطبيقات", Icons.Default.Code, "قيد البناء"),
     Module("CYBER LAB", "مختبر الأمن والاختبارات المصرّح بها", Icons.Default.Shield, "قيد البناء"),
@@ -503,7 +504,7 @@ private fun SectionHeader(title: String, onBack: () -> Unit) {
 
 @Composable
 private fun ModuleScreen(title: String, onBack: () -> Unit) {
-    IntegrationModuleScreen(title, onBack)
+    if (title == "ورم جيبتي") WormChatScreen(onBack) else IntegrationModuleScreen(title, onBack)
 }
 
 @Composable
