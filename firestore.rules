@@ -92,6 +92,88 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Shared metadata model for every NOETRAX lab and workspace.
+      match /workspaces/{workspaceId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "name", "kind", "description", "status", "settings", "createdAt", "updatedAt"
+          ])
+          && request.resource.data.kind in [
+            "DEV", "CYBER", "APP", "GAME", "ROBOTICS", "DATA", "RESEARCH", "AUTOMATION", "CLOUD"
+          ]
+          && request.resource.data.status in ["ACTIVE", "PAUSED", "ARCHIVED"];
+        allow delete: if false;
+
+        match /runs/{runId} {
+          allow read: if isOwner(uid);
+          allow create, update: if isOwner(uid)
+            && onlyFields(request.resource.data, [
+              "workspaceId", "module", "operation", "status", "requestedByUid",
+              "inputRefs", "outputRefs", "summary", "errorCode",
+              "createdAt", "updatedAt", "startedAt", "finishedAt"
+            ])
+            && request.resource.data.module in [
+              "DEV", "CYBER", "APP", "GAME", "ROBOTICS", "DATA",
+              "RESEARCH", "AUTOMATION", "CLOUD", "WORM"
+            ]
+            && request.resource.data.status in [
+              "AWAITING_APPROVAL", "QUEUED", "RUNNING", "VERIFYING",
+              "SUCCEEDED", "FAILED", "CANCELLED"
+            ]
+            && request.resource.data.requestedByUid == uid;
+          allow delete: if false;
+        }
+
+        match /assets/{assetId} {
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && onlyFields(request.resource.data, [
+              "workspaceId", "name", "mimeType", "sizeBytes", "sha256", "storagePath", "createdAt"
+            ])
+            && request.resource.data.sizeBytes is int
+            && request.resource.data.sizeBytes > 0
+            && request.resource.data.sizeBytes <= 20 * 1024 * 1024;
+          allow update, delete: if false;
+        }
+      }
+
+      match /devices/{deviceId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "deviceName", "platform", "appVersion", "enabled", "lastSeenAt", "updatedAt"
+          ])
+          && request.resource.data.platform in ["ANDROID", "OTHER"];
+        allow delete: if false;
+      }
+
+      match /backups/{backupId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "storagePath", "sizeBytes", "sha256", "format", "status", "createdAt", "updatedAt"
+          ])
+          && request.resource.data.sizeBytes is int
+          && request.resource.data.sizeBytes > 0
+          && request.resource.data.format in ["NOETRAX_JSON_V1", "ZIP_V1"]
+          && request.resource.data.status in ["PENDING", "READY", "FAILED"];
+        allow delete: if false;
+      }
+
+      // Catalog only: actual secrets and encryption keys must live in a secure vault service.
+      match /vaultItems/{itemId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "label", "category", "secretReference", "createdAt", "updatedAt"
+          ])
+          && request.resource.data.category in [
+            "PASSWORD", "API_TOKEN", "CERTIFICATE", "NOTE", "KEY_REFERENCE"
+          ];
+        allow delete: if false;
+      }
+
       match /conversations/{conversationId} {
         allow read: if isOwner(uid);
         allow create, update: if isOwner(uid)
