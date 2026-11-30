@@ -131,7 +131,7 @@ async function uploadGeminiFile(env, file, name, mime) {
   const uploadUrl = start.headers.get("x-goog-upload-url");
   if (!uploadUrl) throw new Error("Gemini did not return an upload URL");
   const finish = await fetch(uploadUrl, {
-    method: "PUT",
+    method: "POST",
     headers: {
       "x-goog-upload-command": "upload, finalize",
       "x-goog-upload-offset": "0",
@@ -142,10 +142,11 @@ async function uploadGeminiFile(env, file, name, mime) {
   });
   const payload = await finish.json().catch(() => ({}));
   if (!finish.ok || !payload.file?.uri) throw new Error("Gemini file upload failed");
-  return { uri: payload.file.uri, mimeType: payload.file.mimeType || mime };
+  return { uri: payload.file.uri, name: payload.file.name, mimeType: payload.file.mimeType || mime };
 }
 
 async function generateWithFile(env, prompt, file) {
+  await waitForGeminiFile(env, file.name);
   const model = env.GEMINI_MODEL || MODEL_FALLBACK;
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
@@ -161,6 +162,23 @@ async function generateWithFile(env, prompt, file) {
   const answer = (data.candidates || []).flatMap(c => c.content?.parts || []).map(p => p.text || "").join("").trim();
   if (!answer) throw new Error("AI returned an empty analysis");
   return answer;
+}
+
+
+async function waitForGeminiFile(env, fileName) {
+  if (!fileName) return;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileName}`, {
+      headers: { "x-goog-api-key": env.GEMINI_API_KEY }
+    });
+    if (!response.ok) throw new Error("Could not check uploaded media processing state");
+    const payload = await response.json();
+    const state = payload.file?.state;
+    if (state === "ACTIVE") return;
+    if (state === "FAILED") throw new Error("Gemini could not process this media file");
+    await new Promise(resolve => setTimeout(resolve, 2500));
+  }
+  throw new Error("Media processing is taking too long; try again shortly");
 }
 
 async function generateText(env, systemPrompt, userText, maxTokens) {
