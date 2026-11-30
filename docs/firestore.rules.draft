@@ -1,0 +1,58 @@
+// REVIEW DRAFT ONLY — do not publish without Firebase Emulator tests.
+// This is a temporary single-owner policy matching FirebaseGate.kt.
+// It intentionally does not enable multi-user access or trusted backend writes.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return signedIn()
+        && request.auth.uid == uid
+        && uid == "ZZK2wGHUDmUXDcZlilVbEkeJj5v2";
+    }
+
+    match /users/{uid} {
+      allow read, create, update: if isOwner(uid);
+      allow delete: if false;
+
+      match /tasks/{taskId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+        match /events/{eventId} {
+          allow read, create: if isOwner(uid);
+          allow update, delete: if false;
+        }
+      }
+      match /agents/{agentId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+      }
+      match /approvals/{approvalId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+      }
+      match /integrations/{integrationId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+      }
+      match /auditEvents/{eventId} {
+        allow read, create: if isOwner(uid);
+        allow update, delete: if false;
+      }
+      match /notificationEvents/{eventId} {
+        allow read, create: if isOwner(uid);
+        allow update, delete: if false;
+      }
+      match /projects/{projectId} {
+        allow read, create, update: if isOwner(uid);
+        allow delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
