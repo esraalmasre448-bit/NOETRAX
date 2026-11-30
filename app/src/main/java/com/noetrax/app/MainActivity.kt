@@ -389,6 +389,18 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
                     Text("$dayPart، $welcomeName 👋", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
                     Text(welcomeLine, color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
                     Text("رَنيماترونيكس معك.", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    OutlinedButton(
+                        onClick = { requestAssistantRole(context) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.RecordVoiceOver, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("تعيين رَنيم كمساعد الهاتف")
+                    }
+                    Text(
+                        "اختيار المساعد يتم من Android. الاستيقاظ بكلمة «يا رنيم» يعتمد على دعم الجهاز والنظام، وليس مضموناً بمجرد التعيين.",
+                        color = Muted, fontSize = 10.sp, lineHeight = 16.sp
+                    )
                 }
                 Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF512052), Color(0xFF21101F)))).border(1.dp, Blue.copy(alpha = 0.8f), CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = "ترحيب", tint = Gold, modifier = Modifier.size(27.dp))
@@ -680,3 +692,23 @@ private fun SettingsScreen(sound: Boolean, onSound: (Boolean) -> Unit, volume: F
     }
 }
 
+
+
+private fun requestAssistantRole(context: Context) {
+    try {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val roleManager = context.getSystemService(Context.ROLE_SERVICE) as android.app.role.RoleManager
+            if (roleManager.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT)) {
+                context.startActivity(roleManager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT))
+            } else {
+                context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+            }
+        } else {
+            context.startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+        }
+    } catch (_: Exception) {
+        try {
+            context.startActivity(Intent(Settings.ACTION_SETTINGS))
+        } catch (_: Exception) { }
+    }
+}
