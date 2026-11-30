@@ -1,0 +1,245 @@
+package com.noetrax.app
+
+import com.google.android.gms.tasks.Task
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
+
+/**
+ * Owner-scoped Firestore data layer.
+ *
+ * All paths are derived from the authenticated Firebase UID. Callers never supply a UID.
+ * Provider secrets, passwords, recovery phrases and raw vault keys must never be written here.
+ */
+class NoetraxDatabase(
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
+    private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
+) {
+    private val uid: String
+        get() = requireNotNull(auth.currentUser?.uid) { "يجب تسجيل دخول المالك أولاً" }
+
+    private fun root() = db.collection("users").document(uid)
+    private fun collection(name: String) = root().collection(name)
+
+    fun saveProfile(displayName: String, locale: String, preferences: Map<String, Any?> = emptyMap()): Task<Void> {
+        val data = mapOf(
+            "displayName" to displayName,
+            "locale" to locale,
+            "preferences" to preferences,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        return root().set(data + ("createdAt" to FieldValue.serverTimestamp()), SetOptions.merge())
+    }
+
+    fun createTask(
+        title: String,
+        objective: String,
+        agentId: String,
+        agentVersion: String,
+        scope: Map<String, Any?>,
+        inputRefs: List<String> = emptyList(),
+        requiresApproval: Boolean = true
+    ): DocumentReference {
+        val ref = collection("tasks").document()
+        val status = if (requiresApproval) "AWAITING_APPROVAL" else "QUEUED"
+        val data = mapOf(
+            "title" to title,
+            "objective" to objective,
+            "agentId" to agentId,
+            "agentVersion" to agentVersion,
+            "status" to status,
+            "scope" to scope,
+            "inputRefs" to inputRefs,
+            "idempotencyKey" to ref.id,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        ref.set(data).addOnSuccessListener {
+            appendTaskEvent(ref.id, "CREATED", null, status, "تم إنشاء المهمة")
+        }
+        return ref
+    }
+
+    fun updateTaskStatus(taskId: String, status: String, summary: String? = null, errorCode: String? = null): Task<Void> {
+        val allowed = setOf("DRAFT", "VALIDATING", "AWAITING_APPROVAL", "QUEUED", "RUNNING", "VERIFYING", "SUCCEEDED", "FAILED", "CANCELLED")
+        require(status in allowed) { "حالة المهمة غير صالحة" }
+        val update = mutableMapOf<String, Any>(
+            "status" to status,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        if (summary != null) update["summary"] = summary
+        if (errorCode != null) update["errorCode"] = errorCode
+        if (status in setOf("SUCCEEDED", "FAILED", "CANCELLED")) update["finishedAt"] = FieldValue.serverTimestamp()
+        return collection("tasks").document(taskId).update(update)
+    }
+
+    fun appendTaskEvent(taskId: String, type: String, fromStatus: String?, toStatus: String?, message: String): Task<DocumentReference> {
+        val data = mutableMapOf<String, Any>(
+            "type" to type,
+            "message" to message,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "traceId" to taskId
+        )
+        if (fromStatus != null) data["fromStatus"] = fromStatus
+        if (toStatus != null) data["toStatus"] = toStatus
+        return collection("tasks").document(taskId).collection("events").add(data)
+    }
+
+    fun saveProject(projectId: String?, name: String, platform: String, status: String, artifactRefs: List<String> = emptyList()): DocumentReference {
+        val ref = projectId?.let { collection("projects").document(it) } ?: collection("projects").document()
+        ref.set(
+            mapOf(
+                "name" to name,
+                "platform" to platform,
+                "status" to status,
+                "artifactRefs" to artifactRefs,
+                "updatedAt" to FieldValue.serverTimestamp(),
+                "createdAt" to FieldValue.serverTimestamp()
+            ),
+            SetOptions.merge()
+        )
+        return ref
+    }
+
+    fun saveAgent(agentId: String, name: String, version: String, capabilities: List<String>, policyClass: String, enabled: Boolean): Task<Void> {
+        require(policyClass in setOf("read_only", "workspace_write", "external_side_effect"))
+        return collection("agents").document(agentId).set(
+            mapOf(
+                "name" to name,
+                "version" to version,
+                "capabilities" to capabilities,
+                "policyClass" to policyClass,
+                "enabled" to enabled,
+                "updatedAt" to FieldValue.serverTimestamp()
+            ),
+            SetOptions.merge()
+        )
+    }
+
+    fun createApproval(taskId: String, actionSummary: String, targetSummary: String, expiresAt: Any? = null): DocumentReference {
+        val ref = collection("approvals").document()
+        val data = mutableMapOf<String, Any>(
+            "taskId" to taskId,
+            "actionSummary" to actionSummary,
+            "targetSummary" to targetSummary,
+            "status" to "PENDING",
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        if (expiresAt != null) data["expiresAt"] = expiresAt
+        ref.set(data)
+        return ref
+    }
+
+    fun decideApproval(approvalId: String, approved: Boolean): Task<Void> =
+        collection("approvals").document(approvalId).update(
+            mapOf(
+                "status" to if (approved) "APPROVED" else "REJECTED",
+                "decidedAt" to FieldValue.serverTimestamp(),
+                "decisionByUid" to uid
+            )
+        )
+
+    fun createConversation(title: String = "محادثة جديدة"): DocumentReference {
+        val ref = collection("conversations").document()
+        ref.set(mapOf("title" to title, "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()))
+        return ref
+    }
+
+    fun addMessage(conversationId: String, role: String, text: String, attachmentRefs: List<String> = emptyList()): Task<DocumentReference> {
+        require(role in setOf("user", "assistant", "system", "agent"))
+        val conversation = collection("conversations").document(conversationId)
+        val message = conversation.collection("messages").document()
+        val batch = db.batch()
+        batch.set(message, mapOf(
+            "role" to role,
+            "text" to text,
+            "attachmentRefs" to attachmentRefs,
+            "createdAt" to FieldValue.serverTimestamp()
+        ))
+        batch.set(conversation, mapOf("updatedAt" to FieldValue.serverTimestamp(), "lastMessagePreview" to text.take(160)), SetOptions.merge())
+        return batch.commit().continueWith { task ->
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ الرسالة")
+            message
+        }
+    }
+
+    fun saveArtifactMetadata(
+        name: String,
+        mimeType: String,
+        sizeBytes: Long,
+        sha256: String,
+        storagePath: String?
+    ): Task<DocumentReference> {
+        require(sizeBytes >= 0)
+        val data = mutableMapOf<String, Any>(
+            "name" to name,
+            "mimeType" to mimeType,
+            "sizeBytes" to sizeBytes,
+            "sha256" to sha256,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        if (storagePath != null) data["storagePath"] = storagePath
+        return collection("artifacts").add(data)
+    }
+
+    fun recordIntegration(provider: String, displayName: String, enabled: Boolean, scopes: List<String>): Task<Void> =
+        collection("integrations").document(provider).set(
+            mapOf(
+                "provider" to provider,
+                "displayName" to displayName,
+                "enabled" to enabled,
+                "scopes" to scopes,
+                "updatedAt" to FieldValue.serverTimestamp()
+            ),
+            SetOptions.merge()
+        )
+
+    fun recordAudit(eventType: String, targetType: String, targetId: String, result: String, details: Map<String, Any?> = emptyMap()): Task<DocumentReference> {
+        require(result in setOf("SUCCESS", "DENIED", "FAILED"))
+        return collection("auditEvents").add(
+            mapOf(
+                "eventType" to eventType,
+                "actorUid" to uid,
+                "targetType" to targetType,
+                "targetId" to targetId,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "result" to result,
+                "details" to details
+            )
+        )
+    }
+
+    /** Cloud sync is deliberately opt-in; local notification storage remains the default. */
+    fun saveNotificationEvent(sourcePackage: String, title: String, body: String?, consentVersion: String): Task<DocumentReference> {
+        val data = mutableMapOf<String, Any>(
+            "sourcePackage" to sourcePackage,
+            "title" to title,
+            "receivedAt" to FieldValue.serverTimestamp(),
+            "syncConsentVersion" to consentVersion
+        )
+        if (!body.isNullOrBlank()) data["body"] = body
+        return collection("notificationEvents").add(data)
+    }
+
+    fun listenTasks(onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
+        collection("tasks").orderBy("createdAt", Query.Direction.DESCENDING).addSnapshotListener { snapshot, error ->
+            if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
+        }
+
+    fun listenProjects(onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
+        collection("projects").orderBy("updatedAt", Query.Direction.DESCENDING).addSnapshotListener { snapshot, error ->
+            if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
+        }
+
+    fun listenMessages(conversationId: String, onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
+        collection("conversations").document(conversationId).collection("messages")
+            .orderBy("createdAt", Query.Direction.ASCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
+            }
+}
