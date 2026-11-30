@@ -85,8 +85,8 @@ class MainActivity : ComponentActivity() {
 private data class Module(val title: String, val subtitle: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val state: String)
 
 private val modules = listOf(
-    Module("ورم جيبتي", "القائد الأعلى وتنسيق العقول المتخصصة", Icons.Default.AutoAwesome, "قيد التوصيل"),
-    Module("مساعد رَنيماترونيكس", "العقل المركزي وتنسيق المهام", Icons.Default.AutoAwesome, "قيد البناء"),
+    Module("ورم جيبتي", "المحادثة وتحليل الملفات وتنسيق العقول", Icons.Default.AutoAwesome, "يتطلب إعداد الخادم"),
+    Module("مساعد رَنيماترونيكس", "مساعد Android صوتي وردود WORM GPT عند الاستدعاء", Icons.Default.RecordVoiceOver, "صوتي"),
     Module("DEV STUDIO", "بيئة تطوير وبناء التطبيقات", Icons.Default.Code, "قيد البناء"),
     Module("CYBER LAB", "مختبر الأمن والاختبارات المصرّح بها", Icons.Default.Shield, "قيد البناء"),
     Module("APP LAB", "تصميم التطبيقات وتصديرها", Icons.Default.Apps, "قيد البناء"),
