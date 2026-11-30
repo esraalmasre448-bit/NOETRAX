@@ -178,7 +178,7 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
                                             historyReady = false
                                         }
                                     }
-                                    val display = if (historyReady) reply else "$reply\\n\\nملاحظة: تعذّر حفظ هذه المحادثة في سجل Firestore."
+                                    val display = if (historyReady) reply else "$reply\n\nملاحظة: تعذّر حفظ هذه المحادثة في سجل Firestore."
                                     statusView?.text = display
                                     textToSpeech?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "raneem-reply")
                                 } catch (error: Exception) {
