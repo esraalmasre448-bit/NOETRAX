@@ -58,7 +58,7 @@ test("owner can replace and delete their own artifact", async () => {
   await assertSucceeds(uploadBytes(file, new Uint8Array([1]), { contentType: "text/plain" }));
   await assertSucceeds(uploadBytes(file, new Uint8Array([2]), { contentType: "text/plain" }));
   await assertSucceeds(deleteObject(file));
-  await assertFails(getMetadata(file));
+  await assert.rejects(getMetadata(file), /object-not-found/);
 });
 
 test("uploads above 20 MB and paths outside artifacts are denied", async () => {
