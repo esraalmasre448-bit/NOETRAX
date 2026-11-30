@@ -131,7 +131,7 @@ async function uploadGeminiFile(env, file, name, mime) {
   const uploadUrl = start.headers.get("x-goog-upload-url");
   if (!uploadUrl) throw new Error("Gemini did not return an upload URL");
   const finish = await fetch(uploadUrl, {
-    method: "POST",
+    method: "PUT",
     headers: {
       "x-goog-upload-command": "upload, finalize",
       "x-goog-upload-offset": "0",
