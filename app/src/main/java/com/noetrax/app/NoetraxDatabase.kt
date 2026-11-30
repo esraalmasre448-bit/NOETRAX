@@ -78,16 +78,35 @@ class NoetraxDatabase(
     fun updateTaskStatus(taskId: String, status: String, summary: String? = null, errorCode: String? = null): Task<Void> {
         val allowed = setOf("DRAFT", "VALIDATING", "AWAITING_APPROVAL", "QUEUED", "RUNNING", "VERIFYING", "SUCCEEDED", "FAILED", "CANCELLED")
         require(status in allowed) { "حالة المهمة غير صالحة" }
-        val update = mutableMapOf<String, Any>(
-            "status" to status,
-            "updatedAt" to FieldValue.serverTimestamp()
-        )
-        if (summary != null) update["summary"] = summary
-        if (errorCode != null) update["errorCode"] = errorCode
-        if (status in setOf("SUCCEEDED", "FAILED", "CANCELLED")) update["finishedAt"] = FieldValue.serverTimestamp()
-        return collection("tasks").document(taskId).update(update)
+        val taskRef = collection("tasks").document(taskId)
+        val eventRef = taskRef.collection("events").document()
+        return db.runTransaction { transaction ->
+            val snapshot = transaction.get(taskRef)
+            check(snapshot.exists()) { "المهمة غير موجودة" }
+            val previousStatus = snapshot.getString("status")
+            val update = mutableMapOf<String, Any>(
+                "status" to status,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (summary != null) update["summary"] = summary
+            if (errorCode != null) update["errorCode"] = errorCode
+            if (status in setOf("SUCCEEDED", "FAILED", "CANCELLED")) {
+                update["finishedAt"] = FieldValue.serverTimestamp()
+            }
+            transaction.update(taskRef, update)
+            val event = mutableMapOf<String, Any>(
+                "type" to "STATUS_CHANGED",
+                "message" to (summary ?: "تم تحديث حالة المهمة"),
+                "toStatus" to status,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "traceId" to taskId
+            )
+            if (previousStatus != null) event["fromStatus"] = previousStatus
+            if (errorCode != null) event["errorCode"] = errorCode
+            transaction.set(eventRef, event)
+            null
+        }
     }
-
     fun appendTaskEvent(taskId: String, type: String, fromStatus: String?, toStatus: String?, message: String): Task<DocumentReference> {
         val data = mutableMapOf<String, Any>(
             "type" to type,
