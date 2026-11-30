@@ -16,7 +16,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class WormReply(val answer: String, val delegatedTo: List<String> = emptyList(), val fileName: String? = null, val analysisStatus: String? = null)
+data class WormAgentReport(val agent: String, val result: String? = null, val error: String? = null)
+data class WormReply(val answer: String, val delegatedTo: List<String> = emptyList(), val fileName: String? = null, val analysisStatus: String? = null, val agentReports: List<WormAgentReport> = emptyList())
 
 object WormAiClient {
     private const val PREFS = "worm_gpt_private_settings"
@@ -62,7 +63,21 @@ object WormAiClient {
         val response = request(context, "/chat", "application/json; charset=utf-8") { out ->
             out.write(JSONObject().put("message", message).toString().toByteArray(Charsets.UTF_8))
         }
-        WormReply(response.optString("answer").ifBlank { "لم يصل رد من ورم جيبتي" }, response.optJSONArray("delegatedTo")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty())
+        WormReply(
+            response.optString("answer").ifBlank { "لم يصل رد من ورم جيبتي" },
+            response.optJSONArray("delegatedTo")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
+            agentReports = response.optJSONArray("agentResults")?.let { a ->
+                (0 until a.length()).mapNotNull { index ->
+                    a.optJSONObject(index)?.let { item ->
+                        WormAgentReport(
+                            agent = item.optString("agent"),
+                            result = item.optString("result").takeIf { it.isNotBlank() },
+                            error = item.optString("error").takeIf { it.isNotBlank() }
+                        )
+                    }
+                }
+            }.orEmpty()
+        )
     }
 
     suspend fun analyzeFile(context: Context, uri: Uri, prompt: String): WormReply = withContext(Dispatchers.IO) {
