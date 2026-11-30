@@ -404,6 +404,7 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
                             onOpen(when (module.title) {
                                 "التطبيقات المتصلة" -> "التطبيقات المتصلة"
                                 "الرسائل والإشعارات" -> "الرسائل والإشعارات"
+                                "الأمان وسجل النشاط" -> "الأمان والصلاحيات"
                                 "الأمان والصلاحيات" -> "الأمان والصلاحيات"
                                 "سجل النشاط" -> "سجل النشاط"
                                 else -> module.title
