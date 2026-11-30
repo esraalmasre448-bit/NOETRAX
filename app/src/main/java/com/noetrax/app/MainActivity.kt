@@ -357,7 +357,44 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
     val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")?.contains(context.packageName) == true
     val revision by LocalEventStore.revision.collectAsState()
     val eventCount = remember(revision) { LocalEventStore.read(context).length() }
+    val prefs = remember { context.getSharedPreferences("noetrax_preferences", Context.MODE_PRIVATE) }
+    val now = remember { System.currentTimeMillis() }
+    val previousVisit = remember { prefs.getLong("last_dashboard_visit", 0L) }
+    val welcomeName = remember { prefs.getString("owner_display_name", "صهيب") ?: "صهيب" }
+    val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+    val dayPart = when (hour) {
+        in 5..11 -> "صباح الخير"
+        in 12..16 -> "يسعد مساك"
+        in 17..21 -> "مساء النور"
+        else -> "يا هلا بالسهران"
+    }
+    val welcomeLine = when {
+        previousVisit == 0L -> "أول دخول إلك… خلّينا نبدأها بخطوة كبيرة."
+        now - previousVisit < 6 * 60 * 60 * 1000L -> "رجعت بسرعة… أنا جاهزة نكمّل من وين وقفنا."
+        now - previousVisit >= 24 * 60 * 60 * 1000L -> "اشتقت لعودتك. مساحة أفكارك ومشاريعك جاهزة."
+        else -> "حلو رجوعك. خلّينا نحوّل فكرة اليوم لإنجاز."
+    }
+    SideEffect { prefs.edit().putLong("last_dashboard_visit", now).apply() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Panel),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, Blue.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF281323), Color(0xFF11131B), Color(0xFF1C1630)))).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("$dayPart، $welcomeName 👋", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                    Text(welcomeLine, color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+                    Text("رَنيماترونيكس معك.", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF512052), Color(0xFF21101F)))).border(1.dp, Blue.copy(alpha = 0.8f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = "ترحيب", tint = Gold, modifier = Modifier.size(27.dp))
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("مركز القيادة", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
