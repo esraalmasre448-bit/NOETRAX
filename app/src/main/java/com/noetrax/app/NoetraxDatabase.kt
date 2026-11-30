@@ -148,10 +148,13 @@ class NoetraxDatabase(
             )
         )
 
-    fun createConversation(title: String = "محادثة جديدة"): DocumentReference {
+    fun createConversation(title: String = "محادثة جديدة"): Task<DocumentReference> {
         val ref = collection("conversations").document()
-        ref.set(mapOf("title" to title, "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()))
-        return ref
+        return ref.set(mapOf("title" to title, "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()))
+            .continueWith { task ->
+                if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر إنشاء المحادثة")
+                ref
+            }
     }
 
     fun addMessage(conversationId: String, role: String, text: String, attachmentRefs: List<String> = emptyList()): Task<DocumentReference> {
