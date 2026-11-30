@@ -23,8 +23,9 @@ object WormAiClient {
     private const val PREFS = "worm_gpt_private_settings"
     private const val KEY_ALIAS = "worm_gpt_owner_password_v1"
     private const val MAX_FILE_BYTES = 20 * 1024 * 1024
+    private const val DEFAULT_ENDPOINT = "https://worm-gpt-gateway.esraalmasre448.workers.dev"
 
-    fun endpoint(context: Context): String = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("endpoint", "").orEmpty()
+    fun endpoint(context: Context): String = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("endpoint", null)?.takeIf { it.isNotBlank() } ?: DEFAULT_ENDPOINT
     fun isConfigured(context: Context): Boolean = endpoint(context).startsWith("https://") &&
         !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("password", null).isNullOrBlank()
 
@@ -124,8 +125,15 @@ object WormAiClient {
         require(base.startsWith("https://")) { "احفظ رابط الخادم أولاً" }
         val connection = (URL("$base/health").openConnection() as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 10000 }
         try {
-            if (connection.responseCode !in 200..299) error("الخادم غير متاح")
-            "الخادم متصل"
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) error("الخادم غير متاح ($status)")
+            val health = JSONObject(body.ifBlank { "{}" })
+            require(health.optBoolean("ok", false)) { "وصلنا إلى العنوان، لكن فحص صحة خدمة WORM GPT لم ينجح" }
+            require(health.optString("service").isNotBlank()) { "استجابة الخادم لا تتضمن هوية الخدمة" }
+            if (!health.optBoolean("modelConfigured", false)) error("الخادم يعمل لكن مفتاح نموذج الذكاء غير مضبوط")
+            "الخادم متصل ونموذج الذكاء مضبوط"
         } finally { connection.disconnect() }
     }
 
