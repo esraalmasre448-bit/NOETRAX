@@ -10,7 +10,15 @@ This Worker is a private backend for the owner-only RANEEMATRONIX app. It keeps 
 Never commit secrets or paste them into chat/GitHub. The Android app stores the owner gateway password encrypted with Android Keystore.
 
 ## Deploy
-From Cloudflare dashboard, create Worker `worm-gpt-gateway`, paste `src/index.js`, add the two encrypted secrets, and deploy. Or use Wrangler:
+A GitHub Actions deployment workflow is included at `.github/workflows/deploy-worm-gpt-worker.yml`. Before merging to `main`, add these four repository Actions secrets:
+- `CLOUDFLARE_API_TOKEN`: a dedicated token scoped to this Cloudflare account with Workers Scripts Edit.
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID.
+- `GEMINI_API_KEY`: Google AI Studio API key.
+- `WORM_OWNER_PASSWORD`: unique random secret of at least 32 characters.
+
+Do not reuse credentials from another app or commit them. After the secrets exist, the workflow deploys the Worker and writes the two provider/owner values as encrypted Cloudflare Worker secrets. It runs on changes to this Worker on `main`, or manually via GitHub Actions.
+
+For manual deployment, create Worker `worm-gpt-gateway` and add the two encrypted Worker secrets. Or use Wrangler:
 ```sh
 npx wrangler secret put GEMINI_API_KEY
 npx wrangler secret put WORM_OWNER_PASSWORD
