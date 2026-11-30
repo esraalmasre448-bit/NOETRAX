@@ -80,7 +80,7 @@ test("audit and message records are append-only from the client", async () => {
   const db = env.authenticatedContext(OWNER_UID).firestore();
   const audit = doc(db, "users", OWNER_UID, "auditEvents", "audit-1");
   const message = doc(db, "users", OWNER_UID, "conversations", "chat-1", "messages", "message-1");
-  await assertSucceeds(setDoc(audit, { result: "SUCCESS" }));
+  await assertSucceeds(setDoc(audit, { eventType: "TEST", actorUid: OWNER_UID, targetType: "task", targetId: "task-1", result: "SUCCESS", details: {} }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1"), { title: "WORM" }));
   await assertSucceeds(setDoc(message, { role: "user", text: "hello" }));
   await assertFails(updateDoc(audit, { result: "FAILED" }));
