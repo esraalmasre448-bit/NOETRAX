@@ -21,6 +21,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import com.google.android.gms.tasks.Task
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import java.util.Locale
 
 /**
@@ -36,6 +40,7 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
     private var speechRecognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var pendingStart = false
+    private var conversationId: String? = null
 
     override fun onCreateContentView(): View {
         textToSpeech = TextToSpeech(appContext) { result ->
@@ -151,9 +156,30 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
                             }
                             statusView?.text = "أنت: $spoken\nعم اسأل ورم جيبتي…"
                             sessionScope.launch {
+                                val database = NoetraxDatabase()
+                                var historyReady = true
+                                var chatId = conversationId
+                                try {
+                                    if (chatId == null) {
+                                        chatId = database.createConversation("محادثة صوتية").awaitVoice().id
+                                        conversationId = chatId
+                                    }
+                                    database.addMessage(chatId!!, "user", spoken).awaitVoice()
+                                } catch (_: Exception) {
+                                    historyReady = false
+                                }
+
                                 try {
                                     val reply = WormAiClient.ask(appContext, spoken).answer
-                                    statusView?.text = reply
+                                    if (historyReady && chatId != null) {
+                                        try {
+                                            database.addMessage(chatId!!, "assistant", reply).awaitVoice()
+                                        } catch (_: Exception) {
+                                            historyReady = false
+                                        }
+                                    }
+                                    val display = if (historyReady) reply else "$reply\\n\\nملاحظة: تعذّر حفظ هذه المحادثة في سجل Firestore."
+                                    statusView?.text = display
                                     textToSpeech?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "raneem-reply")
                                 } catch (error: Exception) {
                                     val message = error.message ?: "تعذّر الاتصال بورم جيبتي."
@@ -191,5 +217,16 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
         textToSpeech = null
         sessionScope.cancel()
         super.onDestroy()
+    }
+}
+
+private suspend fun <T> Task<T>.awaitVoice(): T = suspendCancellableCoroutine { continuation ->
+    addOnCompleteListener { task ->
+        if (task.isSuccessful) {
+            @Suppress("UNCHECKED_CAST")
+            continuation.resume(task.result as T)
+        } else {
+            continuation.resumeWithException(task.exception ?: IllegalStateException("تعذّر حفظ سجل الصوت"))
+        }
     }
 }
