@@ -88,7 +88,7 @@ async function handleFile(request, env) {
   const file = form.get("file");
   if (!(file instanceof File)) return json({ error: "Missing file field" }, 400);
   if (file.size < 1 || file.size > MAX_FILE_BYTES) return json({ error: "File must be between 1 byte and 20 MB" }, 413);
-  const name = (file.name || "upload").slice(0, 120);
+  const name = (file.name || "upload").replace(/[\\r\\n"]/g, "_").slice(0, 120);
   const mime = (file.type || "application/octet-stream").toLowerCase();
 
   if (name.toLowerCase().endsWith(".apk") || mime === "application/vnd.android.package-archive") {
@@ -111,6 +111,8 @@ async function handleFile(request, env) {
     return json({ fileName: name, mimeType: mime, size: file.size, answer, analysisStatus: "analyzed_by_model", delegatedTo: ["RESEARCH AI", mime.startsWith("image/") || mime.startsWith("video/") ? "DATA AI" : "DEV AI"] });
   } catch (error) {
     return json({ error: safeError(error) }, 502);
+  } finally {
+    await deleteGeminiFile(env, uploaded.name);
   }
 }
 
@@ -165,6 +167,19 @@ async function generateWithFile(env, prompt, file) {
 }
 
 
+
+async function deleteGeminiFile(env, fileName) {
+  if (!fileName) return;
+  try {
+    await fetch(`https://generativelanguage.googleapis.com/v1beta/${fileName}`, {
+      method: "DELETE",
+      headers: { "x-goog-api-key": env.GEMINI_API_KEY }
+    });
+  } catch {
+    // Provider-side expiry remains the fallback if cleanup is unavailable.
+  }
+}
+
 async function waitForGeminiFile(env, fileName) {
   if (!fileName) return;
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -173,7 +188,7 @@ async function waitForGeminiFile(env, fileName) {
     });
     if (!response.ok) throw new Error("Could not check uploaded media processing state");
     const payload = await response.json();
-    const state = payload.file?.state;
+    const state = payload.state;
     if (state === "ACTIVE") return;
     if (state === "FAILED") throw new Error("Gemini could not process this media file");
     await new Promise(resolve => setTimeout(resolve, 2500));
