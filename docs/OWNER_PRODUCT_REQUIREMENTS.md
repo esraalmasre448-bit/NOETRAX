@@ -17,6 +17,18 @@ Status: canonical scope register. This document records requested product scope;
 - Agents must exchange structured task/result records with provenance, permissions, and audit history.
 - Do not present scripted responses or placeholder screens as live AI. A real model/provider and backend must be configured and tested before claiming AI capability.
 
+
+## WORM GPT — supreme commander and multimodal lab
+- WORM GPT is a separate, deliberately contrarian assistant persona and the top-level task commander inside the private owner app.
+- It plans requests, selects specialist roles, dispatches bounded subtasks, gathers reports, resolves disagreements, and returns a synthesized result with task provenance.
+- Initial specialist roles: DEV AI, CYBER AI, SECURITY AI, APP LAB AI, DATABASE AI, GAME AI, ROBOTICS AI, RESEARCH AI, DATA AI, and SUHRIM AI.
+- Current gateway implementation uses one configured Gemini model with separate role prompts and parallel specialist calls; these are not ten independent model providers. Do not describe them as independent AIs until separate providers/models are connected.
+- Multimodal intake uses Android's system document picker. First iteration supports image, video, audio, PDF, text, CSV, JSON, and source files up to 20 MB through the private gateway. The owner chooses each file; no broad silent file access.
+- Gateway credentials stay server-side; the owner gateway password is encrypted with Android Keystore. Do not place provider keys in APK, Git, or chat.
+- APK intake currently calculates SHA-256 only. Full APK decompilation/static analysis, isolated execution, source modification, rebuild, signing, and device install are not yet implemented. These require a disposable isolated analyzer/build runner, no-network-by-default sandboxing, explicit owner approval, and owner-controlled signing.
+- Never execute unknown APKs on the owner's phone or the public gateway. Do not bypass Android sandboxing or silently access other apps/data.
+- Status for first iteration: UI and gateway source added; deployment, provider secrets, end-to-end testing, and APK sandbox remain pending.
+
 ## Engineering and creation
 - DEV STUDIO: project/workspace management, source editor, file tree, terminal/build task orchestration, diagnostics, tests, debugging, version control integration, and artifact export.
 - Build targets: Android APK/AAB, web, desktop, server/backend, and iOS where toolchains and signing requirements are available.
