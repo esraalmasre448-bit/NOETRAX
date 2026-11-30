@@ -113,3 +113,41 @@ test("multimodal file route waits for ACTIVE state, analyzes, then deletes the t
     globalThis.fetch = originalFetch;
   }
 });
+
+test("chat orchestrates selected specialist agents and returns their reports", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const outputs = [
+    JSON.stringify({ task: "Review this Kotlin module", agents: ["DEV AI", "SECURITY AI"] }),
+    "DEV report: compilation and architecture findings.",
+    "SECURITY report: permission and data handling findings.",
+    "WORM synthesis: reviewed both specialist reports."
+  ];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    calls.push({ url, body: JSON.parse(init.body || "{}") });
+    if (!url.includes(":generateContent")) throw new Error("Unexpected provider URL");
+    const text = outputs.shift();
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text }] } }]
+    }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+
+  try {
+    const response = await call("/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-worm-owner-password": password },
+      body: JSON.stringify({ message: "Review my Kotlin module for reliability and security." })
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.delegatedTo, ["DEV AI", "SECURITY AI"]);
+    assert.equal(body.agentResults.length, 2);
+    assert.match(body.agentResults[0].result, /compilation and architecture/);
+    assert.match(body.agentResults[1].result, /permission and data handling/);
+    assert.match(body.answer, /both specialist reports/);
+    assert.equal(calls.length, 4);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
