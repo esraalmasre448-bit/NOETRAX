@@ -44,7 +44,7 @@ class NoetraxDatabase(
         scope: Map<String, Any?>,
         inputRefs: List<String> = emptyList(),
         requiresApproval: Boolean = true
-    ): DocumentReference {
+    ): Task<DocumentReference> {
         val ref = collection("tasks").document()
         val status = if (requiresApproval) "AWAITING_APPROVAL" else "QUEUED"
         val data = mapOf(
@@ -59,10 +59,13 @@ class NoetraxDatabase(
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        ref.set(data).addOnSuccessListener {
-            appendTaskEvent(ref.id, "CREATED", null, status, "تم إنشاء المهمة")
+        return ref.set(data).continueWithTask { task ->
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ المهمة")
+            appendTaskEvent(ref.id, "CREATED", null, status, "تم إنشاء المهمة").continueWith {
+                if (!it.isSuccessful) throw it.exception ?: IllegalStateException("تعذر حفظ سجل المهمة")
+                ref
+            }
         }
-        return ref
     }
 
     fun updateTaskStatus(taskId: String, status: String, summary: String? = null, errorCode: String? = null): Task<Void> {
@@ -90,9 +93,9 @@ class NoetraxDatabase(
         return collection("tasks").document(taskId).collection("events").add(data)
     }
 
-    fun saveProject(projectId: String?, name: String, platform: String, status: String, artifactRefs: List<String> = emptyList()): DocumentReference {
+    fun saveProject(projectId: String?, name: String, platform: String, status: String, artifactRefs: List<String> = emptyList()): Task<DocumentReference> {
         val ref = projectId?.let { collection("projects").document(it) } ?: collection("projects").document()
-        ref.set(
+        return ref.set(
             mapOf(
                 "name" to name,
                 "platform" to platform,
@@ -102,8 +105,10 @@ class NoetraxDatabase(
                 "createdAt" to FieldValue.serverTimestamp()
             ),
             SetOptions.merge()
-        )
-        return ref
+        ).continueWith { task ->
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ المشروع")
+            ref
+        }
     }
 
     fun saveAgent(agentId: String, name: String, version: String, capabilities: List<String>, policyClass: String, enabled: Boolean): Task<Void> {
