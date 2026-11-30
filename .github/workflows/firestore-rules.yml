@@ -2,7 +2,7 @@ name: Firestore Rules Tests
 
 on:
   push:
-    branches: [main, feature/firestore-owner-only]
+    branches: [main, feature/firestore-owner-only, feature/central-data-and-artifact-storage]
     paths:
       - "firestore.rules"
       - "firebase.json"
