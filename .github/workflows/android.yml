@@ -1,8 +1,8 @@
-name: Android CI
+name: RANEEMATRONIX Android CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/raneematronix-foundation" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -29,7 +29,28 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Collect build diagnostics
+        if: failure()
+        run: |
+          mkdir -p build-diagnostics
+          gradle --version > build-diagnostics/gradle-version.txt 2>&1 || true
+          find app/build/reports -type f -maxdepth 5 -print 2>/dev/null > build-diagnostics/report-files.txt || true
+          find app/build/outputs -type f -maxdepth 5 -print 2>/dev/null > build-diagnostics/output-files.txt || true
+          find app/build -type f \\( -name '*.txt' -o -name '*.xml' -o -name '*.html' \\) -maxdepth 6 -print 2>/dev/null | head -200 > build-diagnostics/available-reports.txt || true
+
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: raneematronix-build-diagnostics-${{ github.run_number }}
+          path: |
+            app/build/reports/
+            app/build/outputs/
+            build-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Verify APK exists
         run: test -s app/build/outputs/apk/debug/*.apk
@@ -43,13 +64,13 @@ jobs:
           set -euo pipefail
           apk="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$apk"
-          tag="noetrax-debug-${GITHUB_RUN_NUMBER}"
+          tag="raneematronix-debug-${GITHUB_RUN_NUMBER}"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$apk" --clobber
           else
             gh release create "$tag" "$apk" \
-              --title "NOETRAX Android debug APK ${GITHUB_RUN_NUMBER}" \
-              --notes "Installable debug build from commit ${GITHUB_SHA}. This is a development build, not a production-signed release."
+              --title "RANEEMATRONIX Android debug APK ${GITHUB_RUN_NUMBER}" \
+              --notes "Installable RANEEMATRONIX debug build from commit ${GITHUB_SHA}. This is a development build, not a production-signed release."
           fi
 
       # The repository is private. The signing keystore is generated once on the runner,
@@ -115,14 +136,14 @@ jobs:
           test "$debuggable" = "false"
           test "$application_id" = "com.noetrax.app"
 
-          tag="noetrax-release-${GITHUB_RUN_NUMBER}"
+          tag="raneematronix-release-${GITHUB_RUN_NUMBER}"
           cp "$apk" "$RUNNER_TEMP/NOETRAX.apk"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$RUNNER_TEMP/NOETRAX.apk" --clobber
           else
             gh release create "$tag" "$RUNNER_TEMP/NOETRAX.apk" \
-              --title "NOETRAX signed Android release ${GITHUB_RUN_NUMBER}" \
-              --notes "Signed release APK. Commit: ${GITHUB_SHA}. Signature, package ID, and debuggable=false were verified in CI."
+              --title "RANEEMATRONIX signed Android release ${GITHUB_RUN_NUMBER}" \
+              --notes "Signed RANEEMATRONIX release APK. Commit: ${GITHUB_SHA}. Signature, package ID, and debuggable=false were verified in CI."
           fi
 
           rm -f "$store" "$RUNNER_TEMP/NOETRAX.apk"

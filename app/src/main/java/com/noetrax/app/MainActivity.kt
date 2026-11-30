@@ -52,7 +52,7 @@ private val Panel = Color(0xFF10131B)
 private val Panel2 = Color(0xFF171B25)
 private val Blood = Color(0xFFE51B32)
 private val Gold = Color(0xFFE4BE70)
-private val Blue = Color(0xFF78BFFF)
+private val Blue = Color(0xFFB56CFF)
 private val Green = Color(0xFF59D6A2)
 private val Muted = Color(0xFF9AA4B5)
 private val Line = Color(0xFF2A303D)
@@ -82,15 +82,15 @@ class MainActivity : ComponentActivity() {
 private data class Module(val title: String, val subtitle: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val state: String)
 
 private val modules = listOf(
-    Module("التطبيقات المتصلة", "مصادر الإشعارات والصلاحيات", Icons.Default.Apps, "محلي"),
-    Module("الرسائل والإشعارات", "مركز الأحداث الواردة", Icons.Default.Markunread, "محلي"),
-    Module("مساعد NOETRAX", "واجهة المساعد الذكي", Icons.Default.AutoAwesome, "غير مفعّل"),
-    Module("صحتي", "ربط نظام الطريق إلى صحتي", Icons.Default.MedicalServices, "يتطلب API"),
-    Module("واتساب", "قنوات واتساب الرسمية", Icons.Default.Chat, "يتطلب API"),
-    Module("شام كاش", "مراجعة طلبات الدفع والتجديد", Icons.Default.AccountBalanceWallet, "يتطلب تحقق"),
-    Module("العمليات المعلقة", "طلبات محلية مشفّرة ومراجعتها", Icons.Default.PendingActions, "محلي"),
-    Module("سجل النشاط", "الأحداث المحفوظة على الجهاز", Icons.Default.History, "محلي"),
-    Module("الأمان والصلاحيات", "حالة وصول الإشعارات والبيانات", Icons.Default.Security, "محلي")
+    Module("مساعد رَنيماترونيكس", "العقل المركزي وتنسيق المهام", Icons.Default.AutoAwesome, "قيد البناء"),
+    Module("DEV STUDIO", "بيئة تطوير وبناء التطبيقات", Icons.Default.Code, "قيد البناء"),
+    Module("CYBER LAB", "مختبر الأمن والاختبارات المصرّح بها", Icons.Default.Shield, "قيد البناء"),
+    Module("APP LAB", "تصميم التطبيقات وتصديرها", Icons.Default.Apps, "قيد البناء"),
+    Module("DATABASE AI", "تصميم البيانات وإدارتها", Icons.Default.Storage, "قيد البناء"),
+    Module("RANEEMATRONIX AGENTS", "وكلاء تنفيذ المهام", Icons.Default.Hub, "قيد البناء"),
+    Module("التطبيقات المتصلة", "إدارة مصادر الإشعارات المصرّح بها", Icons.Default.Apps, "محلي"),
+    Module("الرسائل والإشعارات", "مركز الأحداث المحلية", Icons.Default.Markunread, "محلي"),
+    Module("الأمان وسجل النشاط", "الصلاحيات والأحداث المحفوظة", Icons.Default.Security, "محلي")
 )
 
 @Composable
@@ -179,8 +179,8 @@ private fun TopBar(onHome: () -> Unit, onSettings: () -> Unit) {
         BrandMark(44.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("NOETRAX", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-            Text("BEYOND INTELLIGENCE  •  BEYOND LIMITS", color = Gold, fontSize = 8.sp, letterSpacing = 1.1.sp)
+            Text("RANEEMATRONIX", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+            Text("رَنيماترونيكس  •  BEYOND INTELLIGENCE", color = Blue, fontSize = 8.sp, letterSpacing = 1.1.sp)
         }
         IconButton(onClick = onHome) { Icon(Icons.Default.Home, contentDescription = "الرئيسية", tint = Gold) }
         IconButton(onClick = onSettings) { Icon(Icons.Default.Tune, contentDescription = "الإعدادات", tint = Muted) }
@@ -326,7 +326,7 @@ private fun Awakening(soundEnabled: Boolean, soundVolume: Int, onSkip: () -> Uni
             Spacer(Modifier.height(4.dp))
             BrandMark(78.dp)
             Spacer(Modifier.height(18.dp))
-            Text("NOETRAX", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
+            Text("RANEEMATRONIX", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
             Text("BEYOND INTELLIGENCE  •  BEYOND LIMITS", color = Gold, fontSize = 9.sp, letterSpacing = 1.sp)
             Spacer(Modifier.height(24.dp))
             Text(
@@ -361,7 +361,7 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("مركز القيادة", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                Text("منظومة NOETRAX الذكية", color = Muted, fontSize = 11.sp)
+                Text("منظومة RANEEMATRONIX الذكية", color = Muted, fontSize = 11.sp)
             }
             Surface(color = Color(0xFF211820), shape = RoundedCornerShape(30.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.45f))) {
                 Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -375,7 +375,7 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
             Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF2B1019), Color(0xFF11131B), Color(0xFF1B1720)))).padding(15.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     HologramBrain(Modifier.fillMaxWidth().height(145.dp))
-                    Text("NOETRAX CORE", color = Gold, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                    Text("RANEEMATRONIX CORE", color = Gold, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     Text("كل شيء تحت السيطرة.", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                     Text("مركز موحّد لمراقبة الوحدات والإشعارات والعمليات المحلية.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
                     Button(onClick = onStop, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = if (stopped) Green else Blood), shape = RoundedCornerShape(13.dp)) {
@@ -393,8 +393,8 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
             MetricCard("التكاملات", "0 متصل", Icons.Default.Hub, Modifier.weight(1f), Blood)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("وحدات NOETRAX", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-            Text("9 وحدات", color = Gold, fontSize = 10.sp)
+            Text("وحدات RANEEMATRONIX", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            Text("${modules.size} وحدات", color = Gold, fontSize = 10.sp)
         }
         modules.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -404,6 +404,7 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
                             onOpen(when (module.title) {
                                 "التطبيقات المتصلة" -> "التطبيقات المتصلة"
                                 "الرسائل والإشعارات" -> "الرسائل والإشعارات"
+                                "الأمان وسجل النشاط" -> "الأمان والصلاحيات"
                                 "الأمان والصلاحيات" -> "الأمان والصلاحيات"
                                 "سجل النشاط" -> "سجل النشاط"
                                 else -> module.title
@@ -476,8 +477,8 @@ private fun ConnectedAppsScreen(permissionVersion: Int, onBack: () -> Unit) {
                 Text("هذه ميزة قراءة محلية للإشعارات التي يسمح بها التطبيق المصدر. ليست ربطاً رسمياً مع واتساب أو أي خدمة أخرى.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
                 Button(onClick = { openNotificationSettings(context) }, modifier = Modifier.fillMaxWidth()) { Text("إعداد صلاحية قراءة الإشعارات") }
                 if (!enabled) {
-                    Text("إذا منع Android التفعيل، افتح معلومات تطبيق NOETRAX من إعدادات الهاتف، ثم قائمة ⋮ واختر السماح بالإعدادات المقيّدة (Allow restricted settings)، وبعدها ارجع وفعّل صلاحية الإشعارات.", color = Gold, fontSize = 11.sp, lineHeight = 18.sp)
-                    OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }, modifier = Modifier.fillMaxWidth()) { Text("فتح معلومات تطبيق NOETRAX") }
+                    Text("إذا منع Android التفعيل، افتح معلومات تطبيق RANEEMATRONIX من إعدادات الهاتف، ثم قائمة ⋮ واختر السماح بالإعدادات المقيّدة (Allow restricted settings)، وبعدها ارجع وفعّل صلاحية الإشعارات.", color = Gold, fontSize = 11.sp, lineHeight = 18.sp)
+                    OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }, modifier = Modifier.fillMaxWidth()) { Text("فتح معلومات تطبيق RANEEMATRONIX") }
                 }
             }
         }
@@ -492,7 +493,7 @@ private fun ConnectedAppsScreen(permissionVersion: Int, onBack: () -> Unit) {
                     val valid = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$").matches(candidate)
                     when {
                         !valid -> validationError = "اسم الحزمة غير صحيح."
-                        candidate == context.packageName -> validationError = "لا يمكن إضافة NOETRAX كمصدر لنفسه."
+                        candidate == context.packageName -> validationError = "لا يمكن إضافة RANEEMATRONIX كمصدر لنفسه."
                         allowed.contains(candidate) -> validationError = "هذا المصدر موجود مسبقاً."
                         else -> {
                             allowed.add(candidate)
@@ -505,7 +506,7 @@ private fun ConnectedAppsScreen(permissionVersion: Int, onBack: () -> Unit) {
             }
         }
         Text("المصادر المسموح بها: " + allowed.size, color = Color.White, fontWeight = FontWeight.Bold)
-        if (allowed.isEmpty()) Text("لا توجد مصادر مضافة. لن يحفظ NOETRAX إشعارات تطبيقات أخرى.", color = Muted, fontSize = 12.sp)
+        if (allowed.isEmpty()) Text("لا توجد مصادر مضافة. لن يحفظ RANEEMATRONIX إشعارات تطبيقات أخرى.", color = Muted, fontSize = 12.sp)
         allowed.toList().forEach { name ->
             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(13.dp)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -529,7 +530,7 @@ private fun PermissionScreen(permissionVersion: Int, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Default.Security, contentDescription = null, tint = Gold, modifier = Modifier.size(32.dp))
                 Text(if (enabled) "صلاحية الإشعارات مفعّلة" else "صلاحية الإشعارات تحتاج تفعيل", color = if (enabled) Green else Gold, fontWeight = FontWeight.Bold)
-                Text("NOETRAX لا يستطيع تجاوز حماية Android. إذا ظهرت رسالة منع الوصول على جهازك، اسمح بالإعدادات المقيّدة من معلومات التطبيق ثم فعّل خدمة قراءة الإشعارات يدوياً.", color = Muted, fontSize = 12.sp, lineHeight = 20.sp)
+                Text("RANEEMATRONIX لا يستطيع تجاوز حماية Android. إذا ظهرت رسالة منع الوصول على جهازك، اسمح بالإعدادات المقيّدة من معلومات التطبيق ثم فعّل خدمة قراءة الإشعارات يدوياً.", color = Muted, fontSize = 12.sp, lineHeight = 20.sp)
                 Button(onClick = { openNotificationSettings(context) }, modifier = Modifier.fillMaxWidth()) { Text("فتح إعدادات الإشعارات") }
                 OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }, modifier = Modifier.fillMaxWidth()) { Text("معلومات التطبيق") }
             }
