@@ -6,7 +6,15 @@ import {
   assertFails,
   assertSucceeds,
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+} from "firebase/firestore";
 
 const PROJECT_ID = "noetrax";
 const OWNER_UID = "ZZK2wGHUDmUXDcZlilVbEkeJj5v2";
@@ -28,12 +36,21 @@ beforeEach(async () => {
   await env.clearFirestore();
 });
 
-test("owner can read and write inside their own user tree", async () => {
+test("owner can use the profile and every currently implemented data path", async () => {
   const db = env.authenticatedContext(OWNER_UID).firestore();
-  const ref = doc(db, "users", OWNER_UID, "projects", "demo");
-  await assertSucceeds(setDoc(ref, { name: "private project" }));
-  const snapshot = await assertSucceeds(getDoc(ref));
-  assert.equal(snapshot.data().name, "private project");
+  const profile = doc(db, "users", OWNER_UID);
+  await assertSucceeds(setDoc(profile, { displayName: "Owner" }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "task-1"), { status: "QUEUED" }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "task-1", "events", "event-1"), { type: "CREATED" }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "projects", "project-1"), { name: "private project" }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "agents", "worm"), { enabled: true }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "approvals", "approval-1"), { status: "PENDING" }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "integrations", "local"), { enabled: false }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1"), { title: "WORM" }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1", "messages", "message-1"), { role: "user", text: "hello" }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "artifacts", "artifact-1"), { storagePath: "users/private" }));
+  await assertSucceeds(addDoc(collection(db, "users", OWNER_UID, "auditEvents"), { result: "SUCCESS" }));
+  await assertSucceeds(addDoc(collection(db, "users", OWNER_UID, "notificationEvents"), { title: "Local opt-in event" }));
 });
 
 test("another signed-in account cannot access the owner's tree", async () => {
@@ -50,9 +67,32 @@ test("unauthenticated clients cannot access user data", async () => {
   await assertFails(getDoc(ref));
 });
 
-test("top-level collections outside users are denied even to the owner", async () => {
+test("unlisted paths and top-level collections are denied even to the owner", async () => {
   const db = env.authenticatedContext(OWNER_UID).firestore();
-  const ref = doc(db, "globalConfig", "settings");
-  await assertFails(setDoc(ref, { enabled: true }));
-  await assertFails(getDoc(ref));
+  await assertFails(setDoc(doc(db, "globalConfig", "settings"), { enabled: true }));
+  await assertFails(getDoc(doc(db, "users", OWNER_UID, "vaultSecrets", "raw-key")));
+  await assertFails(setDoc(doc(db, "users", OWNER_UID, "unknownCollection", "item"), { value: true }));
+});
+
+test("audit and message records are append-only from the client", async () => {
+  const db = env.authenticatedContext(OWNER_UID).firestore();
+  const audit = doc(db, "users", OWNER_UID, "auditEvents", "audit-1");
+  const message = doc(db, "users", OWNER_UID, "conversations", "chat-1", "messages", "message-1");
+  await assertSucceeds(setDoc(audit, { result: "SUCCESS" }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1"), { title: "WORM" }));
+  await assertSucceeds(setDoc(message, { role: "user", text: "hello" }));
+  await assertFails(updateDoc(audit, { result: "FAILED" }));
+  await assertFails(deleteDoc(audit));
+  await assertFails(updateDoc(message, { text: "rewritten" }));
+  await assertFails(deleteDoc(message));
+});
+
+test("owner cannot delete root profile or task records", async () => {
+  const db = env.authenticatedContext(OWNER_UID).firestore();
+  const profile = doc(db, "users", OWNER_UID);
+  const task = doc(db, "users", OWNER_UID, "tasks", "task-1");
+  await assertSucceeds(setDoc(profile, { displayName: "Owner" }));
+  await assertSucceeds(setDoc(task, { status: "QUEUED" }));
+  await assertFails(deleteDoc(profile));
+  await assertFails(deleteDoc(task));
 });
