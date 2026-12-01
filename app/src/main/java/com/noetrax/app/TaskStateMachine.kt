@@ -6,7 +6,15 @@ package com.noetrax.app
  * Terminal states are immutable. Side effects must only start after a job has
  * passed approval (when required) and entered QUEUED.
  */
+internal data class ApprovalOutcome(val approvalStatus: String, val taskStatus: String)
+
 internal object TaskStateMachine {
+    fun resolveApproval(approved: Boolean, expired: Boolean): ApprovalOutcome = when {
+        expired -> ApprovalOutcome("EXPIRED", "CANCELLED")
+        approved -> ApprovalOutcome("APPROVED", "QUEUED")
+        else -> ApprovalOutcome("REJECTED", "CANCELLED")
+    }
+
     private val transitions = mapOf(
         "DRAFT" to setOf("VALIDATING", "CANCELLED"),
         "VALIDATING" to setOf("AWAITING_APPROVAL", "QUEUED", "FAILED", "CANCELLED"),
