@@ -219,12 +219,13 @@ class LocalProjectStore(private val projectsDirectory: File) {
             }
             require(fileCount > 0) { "الأرشيف لا يحتوي على ملفات مصدر." }
             val language = archiveInfo.getProperty("language")?.takeIf { it in SUPPORTED_LANGUAGES } ?: "Kotlin"
-            importedProject = createProject(cleanName, language)
+            val createdProject = createProject(cleanName, language)
+            importedProject = createdProject
             importedFiles.forEach { relative ->
                 val bytes = File(staging, relative).readBytes()
-                saveFile(importedProject.id, relative, String(bytes, Charsets.UTF_8))
+                saveFile(createdProject.id, relative, String(bytes, Charsets.UTF_8))
             }
-            return importedProject
+            return createdProject
         } catch (error: Exception) {
             importedProject?.let { projectDirectory(it.id).deleteRecursively() }
             throw error
