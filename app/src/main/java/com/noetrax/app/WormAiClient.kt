@@ -133,7 +133,13 @@ object WormAiClient {
             require(health.optBoolean("ok", false)) { "وصلنا إلى العنوان، لكن فحص صحة خدمة WORM GPT لم ينجح" }
             require(health.optString("service").isNotBlank()) { "استجابة الخادم لا تتضمن هوية الخدمة" }
             if (!health.optBoolean("modelConfigured", false)) error("الخادم يعمل لكن مفتاح نموذج الذكاء غير مضبوط")
-            "الخادم متصل ونموذج الذكاء مضبوط"
+            val modelTest = request(context, "/test", "application/json; charset=utf-8") { out ->
+                out.write(JSONObject().put("challenge", "WORM_CONNECTION_TEST").toString().toByteArray(Charsets.UTF_8))
+            }
+            require(modelTest.optBoolean("ok", false) && modelTest.optBoolean("modelResponded", false)) {
+                modelTest.optString("error").ifBlank { "الخادم متصل لكن نموذج الذكاء لم يجتز اختبار الاستجابة الفعلية" }
+            }
+            "الخادم ونموذج الذكاء استجابا فعلياً"
         } finally { connection.disconnect() }
     }
 
