@@ -54,7 +54,7 @@ test("owner can use the profile and every currently implemented data path", asyn
   const profile = doc(db, "users", OWNER_UID);
   await assertSucceeds(setDoc(profile, { displayName: "Owner" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "task-1"), taskData("task-1", "QUEUED")));
-  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "task-1", "events", "event-1"), { type: "CREATED" }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "task-1", "events", "event-1"), { type: "CREATED", message: "Created", toStatus: "QUEUED" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "projects", "project-1"), { name: "private project" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "agents", "worm"), { enabled: true, policyClass: "read_only" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "approval-task"), taskData("approval-task", "AWAITING_APPROVAL")));
