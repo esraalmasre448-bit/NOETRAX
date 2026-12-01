@@ -1,10 +1,18 @@
 package com.noetrax.app
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TaskStateMachineTest {
+    @Test fun approvalOutcomesQueueOnlyApprovedUnexpiredTasks() {
+        assertEquals(ApprovalOutcome("APPROVED", "QUEUED"), TaskStateMachine.resolveApproval(true, false))
+        assertEquals(ApprovalOutcome("REJECTED", "CANCELLED"), TaskStateMachine.resolveApproval(false, false))
+        assertEquals(ApprovalOutcome("EXPIRED", "CANCELLED"), TaskStateMachine.resolveApproval(true, true))
+        assertEquals(ApprovalOutcome("EXPIRED", "CANCELLED"), TaskStateMachine.resolveApproval(false, true))
+    }
+
     @Test fun approvalMustPrecedeExecution() {
         assertTrue(TaskStateMachine.canTransition("AWAITING_APPROVAL", "QUEUED"))
         assertFalse(TaskStateMachine.canTransition("AWAITING_APPROVAL", "RUNNING"))
