@@ -168,14 +168,65 @@ class NoetraxDatabase(
         }
     }
 
-    fun decideApproval(approvalId: String, approved: Boolean): Task<Void> =
-        collection("approvals").document(approvalId).update(
-            mapOf(
-                "status" to if (approved) "APPROVED" else "REJECTED",
-                "decidedAt" to FieldValue.serverTimestamp(),
-                "decisionByUid" to uid
+    fun decideApproval(approvalId: String, approved: Boolean): Task<Void> {
+        val approvalRef = collection("approvals").document(approvalId)
+        val eventRefHolder = arrayOfNulls<DocumentReference>(1)
+        return db.runTransaction { transaction ->
+            val approval = transaction.get(approvalRef)
+            check(approval.exists()) { "طلب الموافقة غير موجود" }
+            check(approval.getString("status") == "PENDING") { "تمت معالجة طلب الموافقة مسبقاً" }
+
+            val taskId = requireNotNull(approval.getString("taskId")) { "طلب الموافقة غير مرتبط بمهمة" }
+            val taskRef = collection("tasks").document(taskId)
+            val task = transaction.get(taskRef)
+            check(task.exists()) { "المهمة المرتبطة بطلب الموافقة غير موجودة" }
+            val previousStatus = requireNotNull(task.getString("status")) { "المهمة بلا حالة محفوظة" }
+            check(previousStatus == "AWAITING_APPROVAL") { "المهمة لم تعد بانتظار الموافقة" }
+
+            val expiresAt = approval.getTimestamp("expiresAt")
+            val expired = expiresAt != null && expiresAt <= com.google.firebase.Timestamp.now()
+            val finalApproved = approved && !expired
+            val nextTaskStatus = if (finalApproved) "QUEUED" else "CANCELLED"
+            TaskStateMachine.requireTransition(previousStatus, nextTaskStatus)
+
+            val eventRef = taskRef.collection("events").document()
+            eventRefHolder[0] = eventRef
+            transaction.update(
+                approvalRef,
+                mapOf(
+                    "status" to when {
+                        expired -> "EXPIRED"
+                        finalApproved -> "APPROVED"
+                        else -> "REJECTED"
+                    },
+                    "decidedAt" to FieldValue.serverTimestamp(),
+                    "decisionByUid" to uid
+                )
             )
-        )
+            val taskUpdates = mutableMapOf<String, Any>(
+                "status" to nextTaskStatus,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (!finalApproved) taskUpdates["finishedAt"] = FieldValue.serverTimestamp()
+            transaction.update(taskRef, taskUpdates)
+            transaction.set(
+                eventRef,
+                mapOf(
+                    "type" to "APPROVAL_DECIDED",
+                    "message" to when {
+                        expired -> "انتهت مهلة الموافقة؛ أُلغيت المهمة"
+                        finalApproved -> "تمت الموافقة وأُضيفت المهمة إلى قائمة الانتظار"
+                        else -> "رُفض الطلب وأُلغيت المهمة"
+                    },
+                    "fromStatus" to previousStatus,
+                    "toStatus" to nextTaskStatus,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "traceId" to taskId
+                )
+            )
+            null
+        }
+    }
 
     fun createConversation(title: String = "محادثة جديدة"): Task<DocumentReference> {
         val ref = collection("conversations").document()
