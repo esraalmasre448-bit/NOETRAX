@@ -32,7 +32,7 @@ import java.util.Locale
 /**
  * Voice surface shown only after the owner explicitly invokes the Android assistant.
  * The microphone is never kept open in the background. Voice requests are sent to
- * the configured WORM GPT Worker; no device actions are executed by this session.
+ * the configured WORM GPT Worker. A tiny foreground-action allowlist requires a tap confirmation.
  */
 class NoetraxVoiceInteractionSession(private val appContext: Context) :
     VoiceInteractionSession(appContext) {
