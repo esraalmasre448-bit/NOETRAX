@@ -170,7 +170,6 @@ class NoetraxDatabase(
 
     fun decideApproval(approvalId: String, approved: Boolean): Task<Void> {
         val approvalRef = collection("approvals").document(approvalId)
-        val eventRefHolder = arrayOfNulls<DocumentReference>(1)
         return db.runTransaction { transaction ->
             val approval = transaction.get(approvalRef)
             check(approval.exists()) { "طلب الموافقة غير موجود" }
@@ -190,7 +189,6 @@ class NoetraxDatabase(
             TaskStateMachine.requireTransition(previousStatus, nextTaskStatus)
 
             val eventRef = taskRef.collection("events").document()
-            eventRefHolder[0] = eventRef
             transaction.update(
                 approvalRef,
                 mapOf(
