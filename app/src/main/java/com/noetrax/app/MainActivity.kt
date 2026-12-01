@@ -93,7 +93,7 @@ private val modules = listOf(
     Module("DATABASE AI", "مراقبة مساحات العمل والمهام والمشاريع والملفات", Icons.Default.Storage, "مراقبة حية"),
     Module("DATA LAB", "تحليل ملفات CSV وإحصاءات محلية", Icons.Default.Analytics, "تحليل محلي"),
     Module("RANEEMATRONIX AGENTS", "تنسيق الوكلاء واختيار التخصصات", Icons.Default.Hub, "تنسيق مباشر"),
-    Module("DEV STUDIO", "إنشاء المشاريع وتحرير ملفات المصدر محلياً", Icons.Default.Code, "محرر محلي"),
+    Module("العمليات المعلقة", "مراجعة المهام وقرارات الموافقة وسجل التنفيذ", Icons.Default.PendingActions, "مراجعة المالك"),
     Module("الخزنة المشفرة", "حفظ الأسرار محلياً بتشفير Android Keystore", Icons.Default.Lock, "تشفير محلي"),
     Module("مساحة البيانات", "حفظ ومراجعة مشاريع ومهام Firestore", Icons.Default.Storage, "اتصال مباشر"),
     Module("التطبيقات المتصلة", "إدارة مصادر الإشعارات المصرّح بها", Icons.Default.Apps, "محلي"),
