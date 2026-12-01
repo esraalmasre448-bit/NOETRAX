@@ -245,3 +245,66 @@ test("chat orchestrates selected specialist agents and returns their reports", a
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("chat preserves successful specialist reports when one specialist fails", async () => {
+  const originalFetch = globalThis.fetch;
+  let callCount = 0;
+  globalThis.fetch = async (input, init = {}) => {
+    callCount++;
+    if (!String(input).includes(":generateContent")) throw new Error("Unexpected provider URL");
+    if (callCount === 2) {
+      return new Response(JSON.stringify({ error: { message: "temporary provider failure" } }), { status: 503 });
+    }
+    const text = callCount === 1
+      ? "DEV report: source structure reviewed."
+      : "WORM synthesis: DEV report is available; SECURITY report failed.";
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text }] } }]
+    }), { status: 200 });
+  };
+
+  try {
+    const response = await call("/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-worm-owner-password": password },
+      body: JSON.stringify({ message: "Review this project", agents: ["DEV AI", "SECURITY AI"] })
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.status, "partial");
+    assert.equal(body.agentResults.length, 2);
+    assert.match(body.agentResults[0].result, /source structure/);
+    assert.match(body.agentResults[1].error, /provider request failed/);
+    assert.match(body.answer, /SECURITY report failed/);
+    assert.equal(callCount, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("chat does not claim success or call synthesis when every specialist fails", async () => {
+  const originalFetch = globalThis.fetch;
+  let callCount = 0;
+  globalThis.fetch = async () => {
+    callCount++;
+    return new Response(JSON.stringify({ error: { message: "provider unavailable" } }), { status: 503 });
+  };
+
+  try {
+    const response = await call("/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-worm-owner-password": password },
+      body: JSON.stringify({ message: "Analyze this project", agents: ["DEV AI", "SECURITY AI"] })
+    });
+    assert.equal(response.status, 502);
+    const body = await response.json();
+    assert.equal(body.status, "failed");
+    assert.match(body.answer, /لم تُنجز المهمة/);
+    assert.equal(body.agentResults.length, 2);
+    assert.ok(body.agentResults.every(item => item.error));
+    assert.equal(callCount, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
