@@ -17,7 +17,16 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 data class WormAgentReport(val agent: String, val result: String? = null, val error: String? = null)
-data class WormReply(val answer: String, val delegatedTo: List<String> = emptyList(), val fileName: String? = null, val analysisStatus: String? = null, val agentReports: List<WormAgentReport> = emptyList(), val sha256: String? = null)
+data class WormReply(
+    val answer: String,
+    val delegatedTo: List<String> = emptyList(),
+    val fileName: String? = null,
+    val analysisStatus: String? = null,
+    val agentReports: List<WormAgentReport> = emptyList(),
+    val sha256: String? = null,
+    val status: String? = null,
+    val synthesisError: String? = null
+)
 
 object WormAiClient {
     private const val PREFS = "worm_gpt_private_settings"
@@ -79,7 +88,9 @@ object WormAiClient {
                         )
                     }
                 }
-            }.orEmpty()
+            }.orEmpty(),
+            status = response.optString("status").takeIf { it.isNotBlank() },
+            synthesisError = response.optString("synthesisError").takeIf { it.isNotBlank() }
         )
     }
 
