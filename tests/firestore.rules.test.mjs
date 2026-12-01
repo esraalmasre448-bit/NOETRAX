@@ -214,6 +214,11 @@ test("workspace runs require a linked approval and atomic approval before queuei
     status: "AWAITING_APPROVAL", requestedByUid: OWNER_UID,
     inputRefs: [], outputRefs: []
   }));
+  await assertFails(setDoc(run, {
+    workspaceId: "dev-approval", module: "DEV", operation: "Build project",
+    status: "AWAITING_APPROVAL", requestedByUid: OWNER_UID,
+    inputRefs: [], outputRefs: [], approvalId: "missing-approval"
+  }));
 
   const { writeBatch } = await import("firebase/firestore");
   const create = writeBatch(db);
