@@ -54,7 +54,8 @@ test("chat honors owner-selected specialist roles without an extra planning call
   const outputs = [
     "DEV report: inspected the requested implementation.",
     "SECURITY report: reviewed the security boundary.",
-    "WORM synthesis: both selected specialists agree."
+    "GAME report: reviewed the interactive logic.",
+    "WORM synthesis: all selected specialists agree."
   ];
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input);
