@@ -83,7 +83,8 @@ class NoetraxDatabase(
         return db.runTransaction { transaction ->
             val snapshot = transaction.get(taskRef)
             check(snapshot.exists()) { "المهمة غير موجودة" }
-            val previousStatus = snapshot.getString("status")
+            val previousStatus = requireNotNull(snapshot.getString("status")) { "المهمة بلا حالة محفوظة" }
+            TaskStateMachine.requireTransition(previousStatus, status)
             val update = mutableMapOf<String, Any>(
                 "status" to status,
                 "updatedAt" to FieldValue.serverTimestamp()
