@@ -201,6 +201,7 @@ test("approval decisions must atomically match the task outcome", async () => {
   await assertFails(updateDoc(approval, {
     status: "APPROVED", decisionByUid: OWNER_UID, decidedAt: new Date()
   }));
+  await assertFails(updateDoc(task, { status: "QUEUED" }));
   const batch = writeBatch(db);
   batch.update(task, { status: "QUEUED" });
   batch.update(approval, {
