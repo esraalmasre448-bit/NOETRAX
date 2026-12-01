@@ -103,8 +103,21 @@ service cloud.firestore {
           ])
           && request.resource.data.status == "PENDING"
           && request.resource.data.taskId is string
-          && exists(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId))
-          && get(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId)).data.status == "AWAITING_APPROVAL";
+          && (
+            (
+              request.resource.data.keys().hasAll(["taskId"])
+              && !request.resource.data.keys().hasAny(["workspaceId", "runId"])
+              && exists(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId))
+              && get(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId)).data.status == "AWAITING_APPROVAL"
+            )
+            || (
+              request.resource.data.keys().hasAll(["workspaceId", "runId"])
+              && !request.resource.data.keys().hasAny(["taskId"])
+              && existsAfter(/databases/$(database)/documents/users/$(uid)/workspaces/$(request.resource.data.workspaceId)/runs/$(request.resource.data.runId))
+              && getAfter(/databases/$(database)/documents/users/$(uid)/workspaces/$(request.resource.data.workspaceId)/runs/$(request.resource.data.runId)).data.status == "AWAITING_APPROVAL"
+              && getAfter(/databases/$(database)/documents/users/$(uid)/workspaces/$(request.resource.data.workspaceId)/runs/$(request.resource.data.runId)).data.approvalId == approvalId
+            )
+          );
         allow update: if isOwner(uid)
           && onlyFields(request.resource.data, [
             "taskId", "actionSummary", "targetSummary", "status",
@@ -118,8 +131,18 @@ service cloud.firestore {
           && request.resource.data.taskId == resource.data.taskId
           && request.resource.data.decisionByUid == uid
           && request.resource.data.decidedAt is timestamp
-          && getAfter(/databases/$(database)/documents/users/$(uid)/tasks/$(resource.data.taskId)).data.status
-            == (request.resource.data.status == "APPROVED" ? "QUEUED" : "CANCELLED");
+          && (
+            (
+              resource.data.keys().hasAll(["taskId"])
+              && getAfter(/databases/$(database)/documents/users/$(uid)/tasks/$(resource.data.taskId)).data.status
+                == (request.resource.data.status == "APPROVED" ? "QUEUED" : "CANCELLED")
+            )
+            || (
+              resource.data.keys().hasAll(["workspaceId", "runId"])
+              && getAfter(/databases/$(database)/documents/users/$(uid)/workspaces/$(resource.data.workspaceId)/runs/$(resource.data.runId)).data.status
+                == (request.resource.data.status == "APPROVED" ? "QUEUED" : "CANCELLED")
+            )
+          );
         allow delete: if false;
       }
 
@@ -147,21 +170,51 @@ service cloud.firestore {
 
         match /runs/{runId} {
           allow read: if isOwner(uid);
-          allow create, update: if isOwner(uid)
+          allow create: if isOwner(uid)
             && onlyFields(request.resource.data, [
               "workspaceId", "module", "operation", "status", "requestedByUid",
-              "inputRefs", "outputRefs", "summary", "errorCode",
-              "createdAt", "updatedAt", "startedAt", "finishedAt"
+              "inputRefs", "outputRefs", "approvalId", "createdAt", "updatedAt"
             ])
+            && request.resource.data.workspaceId == workspaceId
             && request.resource.data.module in [
               "DEV", "CYBER", "APP", "GAME", "ROBOTICS", "DATA",
               "RESEARCH", "AUTOMATION", "CLOUD", "WORM"
             ]
-            && request.resource.data.status in [
-              "AWAITING_APPROVAL", "QUEUED", "RUNNING", "VERIFYING",
-              "SUCCEEDED", "FAILED", "CANCELLED"
-            ]
-            && request.resource.data.requestedByUid == uid;
+            && request.resource.data.status in ["AWAITING_APPROVAL", "QUEUED"]
+            && request.resource.data.requestedByUid == uid
+            && request.resource.data.operation is string
+            && (
+              (request.resource.data.status == "QUEUED" && !request.resource.data.keys().hasAny(["approvalId"]))
+              || (
+                request.resource.data.status == "AWAITING_APPROVAL"
+                && request.resource.data.approvalId is string
+              )
+            );
+          allow update: if isOwner(uid)
+            && onlyFields(request.resource.data, [
+              "workspaceId", "module", "operation", "status", "requestedByUid",
+              "inputRefs", "outputRefs", "approvalId", "summary", "errorCode",
+              "createdAt", "updatedAt", "startedAt", "finishedAt"
+            ])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "updatedAt", "startedAt", "finishedAt", "summary", "errorCode", "outputRefs"
+            ])
+            && request.resource.data.workspaceId == resource.data.workspaceId
+            && request.resource.data.module == resource.data.module
+            && request.resource.data.operation == resource.data.operation
+            && request.resource.data.requestedByUid == resource.data.requestedByUid
+            && request.resource.data.approvalId == resource.data.approvalId
+            && (
+              request.resource.data.status == resource.data.status
+              || validTaskTransition(resource.data.status, request.resource.data.status)
+            )
+            && (
+              resource.data.status != "AWAITING_APPROVAL"
+              || (
+                getAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(resource.data.approvalId)).data.status
+                  == (request.resource.data.status == "QUEUED" ? "APPROVED" : "REJECTED")
+              )
+            );
           allow delete: if false;
         }
 
