@@ -69,8 +69,18 @@ class NoetraxDatabase(
             "createdAt" to FieldValue.serverTimestamp(),
             "traceId" to ref.id
         ))
+        if (requiresApproval) {
+            val approvalRef = collection("approvals").document()
+            batch.set(approvalRef, mapOf(
+                "taskId" to ref.id,
+                "actionSummary" to title.take(500),
+                "targetSummary" to objective.take(500),
+                "status" to "PENDING",
+                "createdAt" to FieldValue.serverTimestamp()
+            ))
+        }
         return batch.commit().continueWith { task ->
-            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ المهمة وسجلها")
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ المهمة وسجلها وطلب الموافقة")
             ref
         }
     }
@@ -527,6 +537,11 @@ class NoetraxDatabase(
 
     fun listenWorkspaces(onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
         collection("workspaces").orderBy("updatedAt", Query.Direction.DESCENDING).addSnapshotListener { snapshot, error ->
+            if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
+        }
+
+    fun listenApprovals(onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
+        collection("approvals").whereEqualTo("status", "PENDING").addSnapshotListener { snapshot, error ->
             if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
         }
 
