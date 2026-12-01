@@ -70,7 +70,7 @@ class NoetraxDatabase(
             "traceId" to ref.id
         ))
         if (requiresApproval) {
-            val approvalRef = collection("approvals").document()
+            val approvalRef = collection("approvals").document(ref.id)
             batch.set(approvalRef, mapOf(
                 "taskId" to ref.id,
                 "actionSummary" to title.take(500),
@@ -164,22 +164,25 @@ class NoetraxDatabase(
 
     fun createApproval(taskId: String, actionSummary: String, targetSummary: String, expiresAt: Any? = null): Task<DocumentReference> {
         val taskRef = collection("tasks").document(taskId)
-        val approvalRef = collection("approvals").document()
-        val data = mutableMapOf<String, Any>(
-            "taskId" to taskId,
-            "actionSummary" to actionSummary.take(500),
-            "targetSummary" to targetSummary.take(500),
-            "status" to "PENDING",
-            "createdAt" to FieldValue.serverTimestamp()
-        )
-        if (expiresAt != null) data["expiresAt"] = expiresAt
+        val approvalRef = collection("approvals").document(taskId)
         return db.runTransaction { transaction ->
             val task = transaction.get(taskRef)
             check(task.exists()) { "المهمة المرتبطة بطلب الموافقة غير موجودة" }
             check(task.getString("status") == "AWAITING_APPROVAL") {
                 "لا يمكن إنشاء طلب موافقة لمهمة ليست بانتظار الموافقة"
             }
-            transaction.set(approvalRef, data)
+            val existing = transaction.get(approvalRef)
+            if (!existing.exists()) {
+                val data = mutableMapOf<String, Any>(
+                    "taskId" to taskId,
+                    "actionSummary" to actionSummary.take(500),
+                    "targetSummary" to targetSummary.take(500),
+                    "status" to "PENDING",
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+                if (expiresAt != null) data["expiresAt"] = expiresAt
+                transaction.set(approvalRef, data)
+            }
             approvalRef
         }
     }
