@@ -117,7 +117,9 @@ service cloud.firestore {
           && request.resource.data.status in ["APPROVED", "REJECTED", "EXPIRED"]
           && request.resource.data.taskId == resource.data.taskId
           && request.resource.data.decisionByUid == uid
-          && request.resource.data.decidedAt is timestamp;
+          && request.resource.data.decidedAt is timestamp
+          && getAfter(/databases/$(database)/documents/users/$(uid)/tasks/$(resource.data.taskId)).data.status
+            == (request.resource.data.status == "APPROVED" ? "QUEUED" : "CANCELLED");
         allow delete: if false;
       }
 
