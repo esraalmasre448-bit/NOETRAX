@@ -252,3 +252,28 @@ test("workspace runs require a linked approval and atomic approval before queuei
   await assertSucceeds(updateDoc(run, { status: "SUCCEEDED" }));
   await assertFails(updateDoc(run, { status: "RUNNING" }));
 });
+
+
+test("task creation and its pending approval are atomic and decision is one-way", async () => {
+  const db = env.authenticatedContext(OWNER_UID).firestore();
+  const task = doc(db, "users", OWNER_UID, "tasks", "atomic-task");
+  const approval = doc(db, "users", OWNER_UID, "approvals", "atomic-approval");
+  const { writeBatch } = await import("firebase/firestore");
+  const create = writeBatch(db);
+  create.set(task, taskData("atomic-task", "AWAITING_APPROVAL"));
+  create.set(approval, {
+    taskId: "atomic-task", actionSummary: "Run the task",
+    targetSummary: "Owner workspace", status: "PENDING"
+  });
+  await assertSucceeds(create.commit());
+
+  const decision = writeBatch(db);
+  decision.update(task, { status: "QUEUED" });
+  decision.update(approval, {
+    status: "APPROVED", decisionByUid: OWNER_UID, decidedAt: new Date()
+  });
+  await assertSucceeds(decision.commit());
+  await assertFails(updateDoc(approval, {
+    status: "REJECTED", decisionByUid: OWNER_UID, decidedAt: new Date()
+  }));
+});
