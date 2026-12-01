@@ -65,6 +65,62 @@ test("APK intake computes SHA-256 without executing the package", async () => {
   assert.match(body.answer, /لم يتم فكّه أو تشغيله/);
 });
 
+test("model test endpoint requires owner authentication", async () => {
+  const response = await call("/test", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ challenge: "WORM_CONNECTION_TEST" })
+  });
+  assert.equal(response.status, 401);
+});
+
+test("model test endpoint performs a real provider inference", async () => {
+  const originalFetch = globalThis.fetch;
+  let providerCalls = 0;
+  globalThis.fetch = async (input, init = {}) => {
+    providerCalls++;
+    assert.match(String(input), /:generateContent$/);
+    assert.equal(init.headers["x-goog-api-key"], "test-key");
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: "WORM_OK" }] } }]
+    }), { status: 200 });
+  };
+
+  try {
+    const response = await call("/test", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-worm-owner-password": password },
+      body: JSON.stringify({ challenge: "WORM_CONNECTION_TEST" })
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.modelResponded, true);
+    assert.equal(body.model, "gemini-3.8-flash");
+    assert.equal(providerCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("model test endpoint reports provider failures without claiming success", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "provider unavailable" } }), { status: 503 });
+  try {
+    const response = await call("/test", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-worm-owner-password": password },
+      body: JSON.stringify({ challenge: "WORM_CONNECTION_TEST" })
+    });
+    assert.equal(response.status, 502);
+    const body = await response.json();
+    assert.equal(body.ok, false);
+    assert.equal(body.modelResponded, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("unknown routes return 404", async () => {
   const response = await call("/not-a-route");
   assert.equal(response.status, 404);
