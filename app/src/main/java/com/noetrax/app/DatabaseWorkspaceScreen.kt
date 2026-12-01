@@ -40,6 +40,7 @@ private val DataRed = Color(0xFFE51B32)
 fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
     val database = remember { NoetraxDatabase() }
     val tasks = remember { mutableStateListOf<DocumentSnapshot>() }
+    val approvals = remember { mutableStateListOf<DocumentSnapshot>() }
     val projects = remember { mutableStateListOf<DocumentSnapshot>() }
     val artifacts = remember { mutableStateListOf<DocumentSnapshot>() }
     var taskTitle by remember { mutableStateOf("") }
@@ -53,6 +54,10 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
             onChange = { tasks.clear(); tasks.addAll(it); status = "اتصال قاعدة البيانات يعمل" },
             onError = { status = "خطأ تحميل المهام: ${it.localizedMessage ?: "غير معروف"}" }
         )
+        val approvalListener = database.listenApprovals(
+            onChange = { approvals.clear(); approvals.addAll(it) },
+            onError = { status = "خطأ تحميل طلبات الموافقة: ${it.localizedMessage ?: "غير معروف"}" }
+        )
         val projectListener = database.listenProjects(
             onChange = { projects.clear(); projects.addAll(it) },
             onError = { status = "خطأ تحميل المشاريع: ${it.localizedMessage ?: "غير معروف"}" }
@@ -61,7 +66,7 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
             onChange = { artifacts.clear(); artifacts.addAll(it) },
             onError = { status = "خطأ تحميل الملفات: ${it.localizedMessage ?: "غير معروف"}" }
         )
-        onDispose { taskListener.remove(); projectListener.remove(); artifactListener.remove() }
+        onDispose { taskListener.remove(); approvalListener.remove(); projectListener.remove(); artifactListener.remove() }
     }
 
     Column(
@@ -94,6 +99,36 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
                     enabled = taskTitle.isNotBlank() && taskObjective.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("حفظ المهمة للمراجعة") }
+            }
+        }
+        Text("طلبات الموافقة المعلّقة (${approvals.size})", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        if (approvals.isEmpty()) Text("لا توجد طلبات تنتظر قرارك.", color = DataMuted, fontSize = 12.sp)
+        approvals.forEach { approval ->
+            Card(colors = CardDefaults.cardColors(containerColor = DataPanel), shape = RoundedCornerShape(13.dp)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(approval.getString("actionSummary").orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(approval.getString("targetSummary").orEmpty(), color = DataMuted, fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                status = "جارٍ اعتماد الطلب…"
+                                database.decideApproval(approval.id, true)
+                                    .addOnSuccessListener { status = "تمت الموافقة، وسينتقل السجل إلى قائمة الانتظار" }
+                                    .addOnFailureListener { status = "تعذّرت الموافقة: ${it.localizedMessage ?: "خطأ غير معروف"}" }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("موافقة") }
+                        OutlinedButton(
+                            onClick = {
+                                status = "جارٍ رفض الطلب…"
+                                database.decideApproval(approval.id, false)
+                                    .addOnSuccessListener { status = "تم رفض الطلب وإلغاء المهمة المرتبطة" }
+                                    .addOnFailureListener { status = "تعذّر الرفض: ${it.localizedMessage ?: "خطأ غير معروف"}" }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("رفض") }
+                    }
+                }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = DataPanel), shape = RoundedCornerShape(16.dp)) {

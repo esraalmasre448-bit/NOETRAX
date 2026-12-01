@@ -69,8 +69,18 @@ class NoetraxDatabase(
             "createdAt" to FieldValue.serverTimestamp(),
             "traceId" to ref.id
         ))
+        if (requiresApproval) {
+            val approvalRef = collection("approvals").document(ref.id)
+            batch.set(approvalRef, mapOf(
+                "taskId" to ref.id,
+                "actionSummary" to title.take(500),
+                "targetSummary" to objective.take(500),
+                "status" to "PENDING",
+                "createdAt" to FieldValue.serverTimestamp()
+            ))
+        }
         return batch.commit().continueWith { task ->
-            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ المهمة وسجلها")
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ المهمة وسجلها وطلب الموافقة")
             ref
         }
     }
@@ -154,22 +164,25 @@ class NoetraxDatabase(
 
     fun createApproval(taskId: String, actionSummary: String, targetSummary: String, expiresAt: Any? = null): Task<DocumentReference> {
         val taskRef = collection("tasks").document(taskId)
-        val approvalRef = collection("approvals").document()
-        val data = mutableMapOf<String, Any>(
-            "taskId" to taskId,
-            "actionSummary" to actionSummary.take(500),
-            "targetSummary" to targetSummary.take(500),
-            "status" to "PENDING",
-            "createdAt" to FieldValue.serverTimestamp()
-        )
-        if (expiresAt != null) data["expiresAt"] = expiresAt
+        val approvalRef = collection("approvals").document(taskId)
         return db.runTransaction { transaction ->
             val task = transaction.get(taskRef)
             check(task.exists()) { "المهمة المرتبطة بطلب الموافقة غير موجودة" }
             check(task.getString("status") == "AWAITING_APPROVAL") {
                 "لا يمكن إنشاء طلب موافقة لمهمة ليست بانتظار الموافقة"
             }
-            transaction.set(approvalRef, data)
+            val existing = transaction.get(approvalRef)
+            if (!existing.exists()) {
+                val data = mutableMapOf<String, Any>(
+                    "taskId" to taskId,
+                    "actionSummary" to actionSummary.take(500),
+                    "targetSummary" to targetSummary.take(500),
+                    "status" to "PENDING",
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+                if (expiresAt != null) data["expiresAt"] = expiresAt
+                transaction.set(approvalRef, data)
+            }
             approvalRef
         }
     }
@@ -181,19 +194,25 @@ class NoetraxDatabase(
             check(approval.exists()) { "طلب الموافقة غير موجود" }
             check(approval.getString("status") == "PENDING") { "تمت معالجة طلب الموافقة مسبقاً" }
 
-            val taskId = requireNotNull(approval.getString("taskId")) { "طلب الموافقة غير مرتبط بمهمة" }
-            val taskRef = collection("tasks").document(taskId)
-            val task = transaction.get(taskRef)
-            check(task.exists()) { "المهمة المرتبطة بطلب الموافقة غير موجودة" }
-            val previousStatus = requireNotNull(task.getString("status")) { "المهمة بلا حالة محفوظة" }
-            check(previousStatus == "AWAITING_APPROVAL") { "المهمة لم تعد بانتظار الموافقة" }
+            val taskId = approval.getString("taskId")
+            val workspaceId = approval.getString("workspaceId")
+            val runId = approval.getString("runId")
+            val targetRef = when {
+                !taskId.isNullOrBlank() -> collection("tasks").document(taskId)
+                !workspaceId.isNullOrBlank() && !runId.isNullOrBlank() ->
+                    collection("workspaces").document(workspaceId).collection("runs").document(runId)
+                else -> error("طلب الموافقة غير مرتبط بمهمة أو تنفيذ")
+            }
+            val target = transaction.get(targetRef)
+            check(target.exists()) { "العنصر المرتبط بطلب الموافقة غير موجود" }
+            val previousStatus = requireNotNull(target.getString("status")) { "العنصر بلا حالة محفوظة" }
+            check(previousStatus == "AWAITING_APPROVAL") { "العنصر لم يعد بانتظار الموافقة" }
 
             val expiresAt = approval.getTimestamp("expiresAt")
             val expired = expiresAt != null && expiresAt <= com.google.firebase.Timestamp.now()
             val outcome = TaskStateMachine.resolveApproval(approved, expired)
             TaskStateMachine.requireTransition(previousStatus, outcome.taskStatus)
 
-            val eventRef = taskRef.collection("events").document()
             transaction.update(
                 approvalRef,
                 mapOf(
@@ -202,27 +221,40 @@ class NoetraxDatabase(
                     "decisionByUid" to uid
                 )
             )
-            val taskUpdates = mutableMapOf<String, Any>(
+            val targetUpdates = mutableMapOf<String, Any>(
                 "status" to outcome.taskStatus,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
-            if (outcome.taskStatus == "CANCELLED") taskUpdates["finishedAt"] = FieldValue.serverTimestamp()
-            transaction.update(taskRef, taskUpdates)
-            transaction.set(
-                eventRef,
-                mapOf(
+            if (outcome.taskStatus == "CANCELLED") targetUpdates["finishedAt"] = FieldValue.serverTimestamp()
+            transaction.update(targetRef, targetUpdates)
+
+            val message = when (outcome.approvalStatus) {
+                "EXPIRED" -> "انتهت مهلة الموافقة؛ أُلغي التنفيذ"
+                "APPROVED" -> "تمت الموافقة وأُضيف التنفيذ إلى قائمة الانتظار"
+                else -> "رُفض الطلب وأُلغي التنفيذ"
+            }
+            if (!taskId.isNullOrBlank()) {
+                val eventRef = targetRef.collection("events").document()
+                transaction.set(eventRef, mapOf(
                     "type" to "APPROVAL_DECIDED",
-                    "message" to when (outcome.approvalStatus) {
-                        "EXPIRED" -> "انتهت مهلة الموافقة؛ أُلغيت المهمة"
-                        "APPROVED" -> "تمت الموافقة وأُضيفت المهمة إلى قائمة الانتظار"
-                        else -> "رُفض الطلب وأُلغيت المهمة"
-                    },
+                    "message" to message,
                     "fromStatus" to previousStatus,
                     "toStatus" to outcome.taskStatus,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "traceId" to taskId
-                )
-            )
+                ))
+            } else {
+                val auditRef = collection("auditEvents").document()
+                transaction.set(auditRef, mapOf(
+                    "eventType" to "WORKSPACE_RUN_APPROVAL_DECIDED",
+                    "actorUid" to uid,
+                    "targetType" to "workspace_run",
+                    "targetId" to "$workspaceId/$runId",
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "result" to if (outcome.approvalStatus == "APPROVED") "SUCCESS" else "DENIED",
+                    "details" to mapOf("approvalId" to approvalId, "status" to outcome.approvalStatus)
+                ))
+            }
             null
         }
     }
@@ -358,7 +390,8 @@ class NoetraxDatabase(
         require(operation.isNotBlank())
         val ref = collection("workspaces").document(workspaceId).collection("runs").document()
         val status = if (requiresApproval) "AWAITING_APPROVAL" else "QUEUED"
-        return ref.set(mapOf(
+        val batch = db.batch()
+        val runData = mutableMapOf<String, Any>(
             "workspaceId" to workspaceId,
             "module" to module,
             "operation" to operation.take(500),
@@ -368,8 +401,22 @@ class NoetraxDatabase(
             "outputRefs" to emptyList<String>(),
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
-        )).continueWith { task ->
-            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر إنشاء سجل التنفيذ")
+        )
+        if (requiresApproval) {
+            val approvalRef = collection("approvals").document()
+            runData["approvalId"] = approvalRef.id
+            batch.set(approvalRef, mapOf(
+                "workspaceId" to workspaceId,
+                "runId" to ref.id,
+                "actionSummary" to operation.take(500),
+                "targetSummary" to "مساحة العمل: $workspaceId",
+                "status" to "PENDING",
+                "createdAt" to FieldValue.serverTimestamp()
+            ))
+        }
+        batch.set(ref, runData)
+        return batch.commit().continueWith { task ->
+            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر إنشاء سجل التنفيذ وطلب الموافقة")
             ref
         }
     }
@@ -493,6 +540,11 @@ class NoetraxDatabase(
 
     fun listenWorkspaces(onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
         collection("workspaces").orderBy("updatedAt", Query.Direction.DESCENDING).addSnapshotListener { snapshot, error ->
+            if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
+        }
+
+    fun listenApprovals(onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
+        collection("approvals").whereEqualTo("status", "PENDING").addSnapshotListener { snapshot, error ->
             if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
         }
 
