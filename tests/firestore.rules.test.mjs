@@ -203,3 +203,47 @@ test("approval decisions must atomically match the task outcome", async () => {
   });
   await assertSucceeds(batch.commit());
 });
+
+
+test("workspace runs require a linked approval and atomic approval before queueing", async () => {
+  const db = env.authenticatedContext(OWNER_UID).firestore();
+  const run = doc(db, "users", OWNER_UID, "workspaces", "dev-approval", "runs", "run-approval");
+  const approval = doc(db, "users", OWNER_UID, "approvals", "approval-run");
+  await assertFails(setDoc(run, {
+    workspaceId: "dev-approval", module: "DEV", operation: "Build project",
+    status: "AWAITING_APPROVAL", requestedByUid: OWNER_UID,
+    inputRefs: [], outputRefs: []
+  }));
+
+  const { writeBatch } = await import("firebase/firestore");
+  const create = writeBatch(db);
+  create.set(run, {
+    workspaceId: "dev-approval", module: "DEV", operation: "Build project",
+    status: "AWAITING_APPROVAL", requestedByUid: OWNER_UID,
+    inputRefs: [], outputRefs: [], approvalId: "approval-run"
+  });
+  create.set(approval, {
+    workspaceId: "dev-approval", runId: "run-approval",
+    actionSummary: "Build project", targetSummary: "DEV workspace",
+    status: "PENDING"
+  });
+  await assertSucceeds(create.commit());
+
+  await assertFails(updateDoc(run, { status: "QUEUED" }));
+  await assertFails(updateDoc(approval, {
+    status: "APPROVED", decisionByUid: OWNER_UID, decidedAt: new Date()
+  }));
+
+  const decision = writeBatch(db);
+  decision.update(run, { status: "QUEUED" });
+  decision.update(approval, {
+    status: "APPROVED", decisionByUid: OWNER_UID, decidedAt: new Date()
+  });
+  await assertSucceeds(decision.commit());
+
+  await assertSucceeds(updateDoc(run, { status: "RUNNING" }));
+  await assertFails(updateDoc(run, { status: "QUEUED" }));
+  await assertSucceeds(updateDoc(run, { status: "VERIFYING" }));
+  await assertSucceeds(updateDoc(run, { status: "SUCCEEDED" }));
+  await assertFails(updateDoc(run, { status: "RUNNING" }));
+});
