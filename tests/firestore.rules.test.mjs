@@ -21,6 +21,19 @@ const OWNER_UID = "ZZK2wGHUDmUXDcZlilVbEkeJj5v2";
 const OTHER_UID = "not-the-owner";
 let env;
 
+function taskData(taskId, status) {
+  return {
+    title: "Test task",
+    objective: "Verify state transitions",
+    agentId: "worm",
+    agentVersion: "1",
+    status,
+    scope: {},
+    inputRefs: [],
+    idempotencyKey: taskId
+  };
+}
+
 before(async () => {
   env = await initializeTestEnvironment({
     projectId: PROJECT_ID,
@@ -40,11 +53,15 @@ test("owner can use the profile and every currently implemented data path", asyn
   const db = env.authenticatedContext(OWNER_UID).firestore();
   const profile = doc(db, "users", OWNER_UID);
   await assertSucceeds(setDoc(profile, { displayName: "Owner" }));
-  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "task-1"), { status: "QUEUED" }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "task-1"), taskData("task-1", "QUEUED")));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "task-1", "events", "event-1"), { type: "CREATED" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "projects", "project-1"), { name: "private project" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "agents", "worm"), { enabled: true, policyClass: "read_only" }));
-  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "approvals", "approval-1"), { status: "PENDING" }));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "approval-task"), taskData("approval-task", "AWAITING_APPROVAL")));
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "approvals", "approval-1"), {
+    taskId: "approval-task", actionSummary: "Run approved task",
+    targetSummary: "Owner workspace", status: "PENDING"
+  }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "integrations", "local"), { enabled: false }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1"), { title: "WORM" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1", "messages", "message-1"), { role: "user", text: "hello" }));
@@ -94,7 +111,7 @@ test("owner cannot delete root profile or task records", async () => {
   const profile = doc(db, "users", OWNER_UID);
   const task = doc(db, "users", OWNER_UID, "tasks", "task-1");
   await assertSucceeds(setDoc(profile, { displayName: "Owner" }));
-  await assertSucceeds(setDoc(task, { status: "QUEUED" }));
+  await assertSucceeds(setDoc(task, taskData("task-1", "QUEUED")));
   await assertFails(deleteDoc(profile));
   await assertFails(deleteDoc(task));
 });
@@ -152,4 +169,37 @@ test("workspace data rejects invalid modules, foreign actors and raw vault secre
   await assertFails(setDoc(doc(db, "users", OWNER_UID, "vaultItems", "bad"), {
     label: "Token", category: "API_TOKEN", secretReference: "ref", rawSecret: "must-not-be-stored"
   }));
+});
+
+test("task transitions follow the server-side state machine", async () => {
+  const db = env.authenticatedContext(OWNER_UID).firestore();
+  const task = doc(db, "users", OWNER_UID, "tasks", "state-task");
+  await assertSucceeds(setDoc(task, taskData("state-task", "QUEUED")));
+  await assertFails(updateDoc(task, { status: "SUCCEEDED" }));
+  await assertSucceeds(updateDoc(task, { status: "RUNNING" }));
+  await assertFails(updateDoc(task, { status: "QUEUED" }));
+  await assertSucceeds(updateDoc(task, { status: "VERIFYING" }));
+  await assertSucceeds(updateDoc(task, { status: "SUCCEEDED" }));
+  await assertFails(updateDoc(task, { status: "QUEUED" }));
+});
+
+test("approval decisions must atomically match the task outcome", async () => {
+  const db = env.authenticatedContext(OWNER_UID).firestore();
+  const task = doc(db, "users", OWNER_UID, "tasks", "approval-task");
+  const approval = doc(db, "users", OWNER_UID, "approvals", "approval-1");
+  await assertSucceeds(setDoc(task, taskData("approval-task", "AWAITING_APPROVAL")));
+  await assertSucceeds(setDoc(approval, {
+    taskId: "approval-task", actionSummary: "Run task",
+    targetSummary: "Workspace", status: "PENDING"
+  }));
+  await assertFails(updateDoc(approval, {
+    status: "APPROVED", decisionByUid: OWNER_UID, decidedAt: new Date()
+  }));
+  const { writeBatch } = await import("firebase/firestore");
+  const batch = writeBatch(db);
+  batch.update(task, { status: "QUEUED" });
+  batch.update(approval, {
+    status: "APPROVED", decisionByUid: OWNER_UID, decidedAt: new Date()
+  });
+  await assertSucceeds(batch.commit());
 });
