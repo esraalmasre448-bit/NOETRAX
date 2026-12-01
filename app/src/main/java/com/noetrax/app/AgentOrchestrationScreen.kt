@@ -135,8 +135,20 @@ fun AgentOrchestrationScreen(onBack: () -> Unit) {
                             scope.launch {
                                 try {
                                     reply = WormAiClient.ask(context, task.trim(), chosen)
-                                    status = "اكتملت الاستجابة. راجع تقارير الوكلاء والخلاصة."
-                                    isError = false
+                                    when (reply?.status) {
+                                        "partial" -> {
+                                            status = "اكتملت جزئياً: بعض الوكلاء أو مرحلة تجميع التقارير تعثّرت. راجع التقارير والأخطاء."
+                                            isError = true
+                                        }
+                                        "failed" -> {
+                                            status = "فشلت المهمة: لم ينتج أي وكيل تقريراً صالحاً."
+                                            isError = true
+                                        }
+                                        else -> {
+                                            status = "اكتملت الاستجابة. راجع تقارير الوكلاء والخلاصة."
+                                            isError = false
+                                        }
+                                    }
                                 } catch (error: Exception) {
                                     status = error.message ?: "تعذّر تنفيذ التنسيق."
                                     isError = true
@@ -168,6 +180,10 @@ fun AgentOrchestrationScreen(onBack: () -> Unit) {
                         Text(report.agent, color = AgentGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text(report.result ?: report.error ?: "لم يصل تقرير من هذا الوكيل.", color = if (report.error != null) AgentRed else Color.White, fontSize = 11.sp, lineHeight = 17.sp)
                     }
+                    if (result.status == "partial") {
+                        Text("تنبيه: النتيجة جزئية وليست إنجازاً كاملاً.", color = AgentRed, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    }
+                    result.synthesisError?.let { Text("خطأ التجميع: $it", color = AgentRed, fontSize = 10.sp) }
                     Text("خلاصة WORM GPT", color = AgentGold, fontWeight = FontWeight.Bold)
                     Text(result.answer, color = Color.White, fontSize = 12.sp, lineHeight = 19.sp)
                 }
