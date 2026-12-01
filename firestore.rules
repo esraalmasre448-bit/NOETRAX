@@ -217,7 +217,14 @@ service cloud.firestore {
             && request.resource.data.module == resource.data.module
             && request.resource.data.operation == resource.data.operation
             && request.resource.data.requestedByUid == resource.data.requestedByUid
-            && request.resource.data.approvalId == resource.data.approvalId
+            && (
+              (!request.resource.data.keys().hasAny(["approvalId"]) && !resource.data.keys().hasAny(["approvalId"]))
+              || (
+                request.resource.data.keys().hasAll(["approvalId"])
+                && resource.data.keys().hasAll(["approvalId"])
+                && request.resource.data.approvalId == resource.data.approvalId
+              )
+            )
             && (
               request.resource.data.status == resource.data.status
               || validTaskTransition(resource.data.status, request.resource.data.status)
