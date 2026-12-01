@@ -92,6 +92,7 @@ private val modules = listOf(
     Module("APP LAB", "تصميم التطبيقات وتصديرها", Icons.Default.Apps, "قيد البناء"),
     Module("DATABASE AI", "تصميم البيانات وإدارتها", Icons.Default.Storage, "قيد البناء"),
     Module("RANEEMATRONIX AGENTS", "وكلاء تنفيذ المهام", Icons.Default.Hub, "قيد البناء"),
+    Module("الخزنة المشفرة", "حفظ الأسرار محلياً بتشفير Android Keystore", Icons.Default.Lock, "تشفير محلي"),
     Module("مساحة البيانات", "حفظ ومراجعة مشاريع ومهام Firestore", Icons.Default.Storage, "اتصال مباشر"),
     Module("التطبيقات المتصلة", "إدارة مصادر الإشعارات المصرّح بها", Icons.Default.Apps, "محلي"),
     Module("الرسائل والإشعارات", "مركز الأحداث المحلية", Icons.Default.Markunread, "محلي"),
@@ -153,6 +154,7 @@ private fun NoetraxApp(permissionVersion: Int) {
                     "سجل النشاط" -> NotificationCenterScreen(permissionVersion) { page = "الرئيسية" }
                     "العمليات المعلقة" -> PendingOperationsScreen(permissionVersion, emergencyStopped) { page = "الرئيسية" }
                     "مساحة البيانات" -> DatabaseWorkspaceScreen { page = "الرئيسية" }
+                    "الخزنة المشفرة" -> EncryptedVaultScreen { page = "الرئيسية" }
                     else -> ModuleScreen(page) { page = "الرئيسية" }
                 }
             }
