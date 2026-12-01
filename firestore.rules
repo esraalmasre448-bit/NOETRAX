@@ -202,6 +202,10 @@ service cloud.firestore {
               || (
                 request.resource.data.status == "AWAITING_APPROVAL"
                 && request.resource.data.approvalId is string
+                && existsAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(request.resource.data.approvalId))
+                && getAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(request.resource.data.approvalId)).data.status == "PENDING"
+                && getAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(request.resource.data.approvalId)).data.workspaceId == workspaceId
+                && getAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(request.resource.data.approvalId)).data.runId == runId
               )
             );
           allow update: if isOwner(uid)
