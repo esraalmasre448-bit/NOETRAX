@@ -48,6 +48,43 @@ test("chat endpoint rejects empty and oversized messages", async () => {
   }
 });
 
+test("chat honors owner-selected specialist roles without an extra planning call", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const outputs = [
+    "DEV report: inspected the requested implementation.",
+    "SECURITY report: reviewed the security boundary.",
+    "WORM synthesis: both selected specialists agree."
+  ];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    calls.push({ url, body: JSON.parse(init.body || "{}") });
+    if (!url.includes(":generateContent")) throw new Error("Unexpected provider URL");
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: outputs.shift() }] } }]
+    }), { status: 200 });
+  };
+
+  try {
+    const response = await call("/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-worm-owner-password": password },
+      body: JSON.stringify({
+        message: "Review this implementation",
+        agents: ["DEV AI", "SECURITY AI", "UNKNOWN AGENT", "GAME AI"]
+      })
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.delegatedTo, ["DEV AI", "SECURITY AI", "GAME AI"]);
+    assert.equal(body.agentResults.length, 3);
+    assert.equal(calls.length, 4);
+    assert.match(body.orchestration, /owner-selected/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("APK intake computes SHA-256 without executing the package", async () => {
   const form = new FormData();
   form.set("file", new File([new Uint8Array([1, 2, 3, 4])], "sample.apk", {
