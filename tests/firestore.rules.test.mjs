@@ -21,7 +21,7 @@ const OWNER_UID = "ZZK2wGHUDmUXDcZlilVbEkeJj5v2";
 const OTHER_UID = "not-the-owner";
 let env;
 
-function taskData(taskId, status) {
+function taskData(taskId, status, approvalId = null) {
   return {
     title: "Test task",
     objective: "Verify state transitions",
@@ -58,7 +58,7 @@ test("owner can use the profile and every currently implemented data path", asyn
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "projects", "project-1"), { name: "private project" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "agents", "worm"), { enabled: true, policyClass: "read_only" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "approval-task"), taskData("approval-task", "AWAITING_APPROVAL")));
-  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "approvals", "approval-1"), {
+  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "approvals", "approval-task"), {
     taskId: "approval-task", actionSummary: "Run approved task",
     targetSummary: "Owner workspace", status: "PENDING"
   }));
@@ -257,7 +257,7 @@ test("workspace runs require a linked approval and atomic approval before queuei
 test("task creation and its pending approval are atomic and decision is one-way", async () => {
   const db = env.authenticatedContext(OWNER_UID).firestore();
   const task = doc(db, "users", OWNER_UID, "tasks", "atomic-task");
-  const approval = doc(db, "users", OWNER_UID, "approvals", "atomic-approval");
+  const approval = doc(db, "users", OWNER_UID, "approvals", "atomic-task");
   const { writeBatch } = await import("firebase/firestore");
   const create = writeBatch(db);
   create.set(task, taskData("atomic-task", "AWAITING_APPROVAL"));
