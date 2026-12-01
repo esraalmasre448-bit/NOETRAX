@@ -59,10 +59,12 @@ object WormAiClient {
         return generator.generateKey()
     }
 
-    suspend fun ask(context: Context, message: String): WormReply = withContext(Dispatchers.IO) {
+    suspend fun ask(context: Context, message: String, preferredAgents: List<String> = emptyList()): WormReply = withContext(Dispatchers.IO) {
         require(message.isNotBlank()) { "اكتب أمراً أولاً" }
+        val roles = org.json.JSONArray()
+        preferredAgents.distinct().take(3).forEach { roles.put(it) }
         val response = request(context, "/chat", "application/json; charset=utf-8") { out ->
-            out.write(JSONObject().put("message", message).toString().toByteArray(Charsets.UTF_8))
+            out.write(JSONObject().put("message", message).put("agents", roles).toString().toByteArray(Charsets.UTF_8))
         }
         WormReply(
             response.optString("answer").ifBlank { "لم يصل رد من ورم جيبتي" },
