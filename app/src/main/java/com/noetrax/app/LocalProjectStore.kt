@@ -1,6 +1,6 @@
 package com.noetrax.app
 
-import org.json.JSONObject
+import java.util.Properties
 import java.io.File
 import java.util.UUID
 
@@ -33,14 +33,13 @@ class LocalProjectStore(private val projectsDirectory: File) {
         check(root.mkdirs()) { "تعذّر إنشاء المشروع." }
         val project = LocalProject(id, cleanName, language, System.currentTimeMillis())
         try {
-            File(root, METADATA_FILE).writeText(
-                JSONObject()
-                    .put("id", project.id)
-                    .put("name", project.name)
-                    .put("language", project.language)
-                    .put("createdAt", project.createdAt)
-                    .toString()
-            )
+            val metadata = Properties().apply {
+                setProperty("id", project.id)
+                setProperty("name", project.name)
+                setProperty("language", project.language)
+                setProperty("createdAt", project.createdAt.toString())
+            }
+            File(root, METADATA_FILE).outputStream().use { metadata.store(it, "RANEEMATRONIX local project") }
             val starter = starterFile(language)
             saveFile(id, starter.first, starter.second)
             return project
@@ -59,14 +58,16 @@ class LocalProjectStore(private val projectsDirectory: File) {
                 try {
                     val metadata = File(directory, METADATA_FILE)
                     if (!metadata.isFile || metadata.length() > 16 * 1024) return@mapNotNull null
-                    val json = JSONObject(metadata.readText())
-                    val id = json.getString("id")
+                    val properties = Properties().apply {
+                        metadata.inputStream().use { load(it) }
+                    }
+                    val id = properties.getProperty("id") ?: return@mapNotNull null
                     if (directory.name != id || !isProjectId(id)) return@mapNotNull null
                     LocalProject(
                         id = id,
-                        name = json.getString("name"),
-                        language = json.getString("language"),
-                        createdAt = json.getLong("createdAt")
+                        name = properties.getProperty("name") ?: return@mapNotNull null,
+                        language = properties.getProperty("language") ?: return@mapNotNull null,
+                        createdAt = properties.getProperty("createdAt")?.toLongOrNull() ?: return@mapNotNull null
                     )
                 } catch (_: Exception) {
                     null
