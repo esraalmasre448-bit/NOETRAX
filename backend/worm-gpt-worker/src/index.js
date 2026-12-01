@@ -94,7 +94,7 @@ async function handleChat(request, env) {
     ].join("\n");
     try {
       const raw = await generateText(env, planPrompt, message, 700);
-      const cleaned = raw.replace(/^\\s*\`{3}json\\s*/i, "").replace(/\\s*\`{3}\\s*$/, "");
+      const cleaned = raw.replace(/^```json\s*/i, "").replace(/\s*```\s*$/, "");
       plan = JSON.parse(cleaned);
     } catch {
       plan = { task: message, agents: [AGENTS.RESEARCH] };
