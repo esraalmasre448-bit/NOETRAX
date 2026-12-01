@@ -202,12 +202,12 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
                                     text = "تأكيد ${deviceAction.label}"
                                     visibility = View.VISIBLE
                                 }
-                                statusView?.text = "طلبتَ: ${deviceAction.label}\\nلن يحدث شيء قبل ضغط زر التأكيد."
+                                statusView?.text = "طلبتَ: ${deviceAction.label}\nلن يحدث شيء قبل ضغط زر التأكيد."
                                 return
                             }
                             pendingAction = null
                             actionButton?.visibility = View.GONE
-                            statusView?.text = "أنت: $spoken\\nعم اسأل ورم جيبتي…"
+                            statusView?.text = "أنت: $spoken\nعم اسأل ورم جيبتي…"
                             sessionScope.launch {
                                 val database = NoetraxDatabase()
                                 var historyReady = true
