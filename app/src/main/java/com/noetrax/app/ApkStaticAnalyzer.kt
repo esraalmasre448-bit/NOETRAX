@@ -56,7 +56,24 @@ internal object ApkStaticAnalyzer {
             info.receivers.orEmpty().forEach { add("Receiver: ${it.name} • exported=${it.exported}") }
             info.providers.orEmpty().forEach { add("Provider: ${it.name} • exported=${it.exported}") }
         }
-        val appFlags = info.applicationInfo?.flags ?: 0
+        val appInfo = info.applicationInfo
+        val appFlags = appInfo?.flags ?: 0
+        val debuggable = appFlags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val cleartext = appFlags and android.content.pm.ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC != 0
+        val exportedComponents = buildList {
+            info.activities.orEmpty().filter { it.exported }.forEach { add("Activity: " + it.name) }
+            info.services.orEmpty().filter { it.exported }.forEach { add("Service: " + it.name) }
+            info.receivers.orEmpty().filter { it.exported }.forEach { add("Receiver: " + it.name) }
+            info.providers.orEmpty().filter { it.exported }.forEach { add("Provider: " + it.name) }
+        }
+        val targetSdk = appInfo?.targetSdkVersion ?: 0
+        val findings = ApkRiskAssessment.evaluate(
+            requestedPermissions = permissions,
+            exportedComponents = exportedComponents,
+            debuggable = debuggable,
+            targetSdk = targetSdk,
+            allowsCleartextTraffic = cleartext
+        )
         @Suppress("DEPRECATION")
         val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
         return buildString {
@@ -64,7 +81,9 @@ internal object ApkStaticAnalyzer {
             appendLine("Package: ${info.packageName}")
             appendLine("Version: ${info.versionName ?: "غير محدد"} (code $versionCode)")
             appendLine("Size: $sizeBytes bytes")
-            appendLine("Debuggable: ${appFlags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0}")
+            appendLine("Debuggable: $debuggable")
+            appendLine("Target SDK: $targetSdk")
+            appendLine("Allows cleartext traffic: $cleartext")
             appendLine()
             appendLine("Requested permissions (${permissions.size}):")
             if (permissions.isEmpty()) appendLine("لا توجد أذونات معلنة")
@@ -73,6 +92,9 @@ internal object ApkStaticAnalyzer {
             appendLine("Declared components (${components.size}):")
             if (components.isEmpty()) appendLine("لا توجد مكونات مقروءة")
             components.forEach { appendLine("• $it") }
+            appendLine()
+            appendLine("مؤشرات تستحق المراجعة (ليست حكماً بوجود برمجية خبيثة):")
+            findings.forEach { appendLine("• $it") }
             appendLine()
             append("تنبيه: هذا فحص Manifest ومكونات فقط؛ لا يفك DEX ولا يحلل السلوك أو يثبت سلامة التطبيق.")
         }
