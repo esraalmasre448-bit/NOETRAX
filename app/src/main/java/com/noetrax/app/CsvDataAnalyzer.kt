@@ -85,6 +85,7 @@ internal object CsvDataAnalyzer {
                     '\r' -> {
                         if (index + 1 < text.length && text[index + 1] == '\n') index++
                         row.add(cell.toString())
+                        require(row.size <= MAX_COLUMNS) { "عدد الأعمدة يتجاوز الحد 200." }
                         rows.add(row)
                         row = mutableListOf()
                         cell.setLength(0)
