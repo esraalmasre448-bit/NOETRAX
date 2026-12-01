@@ -90,7 +90,7 @@ private val modules = listOf(
     Module("DEV STUDIO", "بيئة تطوير وبناء التطبيقات", Icons.Default.Code, "قيد البناء"),
     Module("CYBER LAB", "تحليل APK ساكن ومراجعة مؤشرات الأمان", Icons.Default.Shield, "فحص APK محلي"),
     Module("APP LAB", "استيراد وتصدير مشاريع المصدر", Icons.Default.Apps, "أرشفة ZIP"),
-    Module("DATABASE AI", "تصميم البيانات وإدارتها", Icons.Default.Storage, "قيد البناء"),
+    Module("DATABASE AI", "مراقبة مساحات العمل والمهام والمشاريع والملفات", Icons.Default.Storage, "مراقبة حية"),
     Module("DATA LAB", "تحليل ملفات CSV وإحصاءات محلية", Icons.Default.Analytics, "تحليل محلي"),
     Module("RANEEMATRONIX AGENTS", "تنسيق الوكلاء واختيار التخصصات", Icons.Default.Hub, "تنسيق مباشر"),
     Module("DEV STUDIO", "إنشاء المشاريع وتحرير ملفات المصدر محلياً", Icons.Default.Code, "محرر محلي"),
@@ -161,6 +161,7 @@ private fun NoetraxApp(permissionVersion: Int) {
                     "CYBER LAB" -> CyberLabScreen { page = "الرئيسية" }
                     "DATA LAB" -> DataLabScreen { page = "الرئيسية" }
                     "APP LAB" -> AppLabScreen { page = "الرئيسية" }
+                    "DATABASE AI" -> DatabaseDashboardScreen { page = "الرئيسية" }
                     "RANEEMATRONIX AGENTS" -> AgentOrchestrationScreen { page = "الرئيسية" }
                     else -> ModuleScreen(page) { page = "الرئيسية" }
                 }
