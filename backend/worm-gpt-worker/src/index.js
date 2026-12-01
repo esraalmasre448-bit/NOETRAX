@@ -28,7 +28,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, service: "WORM GPT gateway", modelConfigured: !!env.GEMINI_API_KEY });
     }
-    if (!["/chat", "/analyze"].includes(url.pathname) || request.method !== "POST") {
+    if (!["/chat", "/analyze", "/test"].includes(url.pathname) || request.method !== "POST") {
       return json({ error: "Not found" }, 404);
     }
     if (!env.GEMINI_API_KEY || !env.WORM_OWNER_PASSWORD) {
@@ -39,9 +39,40 @@ export default {
       return json({ error: "Unauthorized" }, 401);
     }
     if (url.pathname === "/chat") return handleChat(request, env);
+    if (url.pathname === "/test") return handleModelTest(request, env);
     return handleFile(request, env);
   }
 };
+
+async function handleModelTest(request, env) {
+  try {
+    const body = await request.json();
+    if (body?.challenge !== "WORM_CONNECTION_TEST") {
+      return json({ error: "Invalid connection test challenge" }, 400);
+    }
+  } catch {
+    return json({ error: "Invalid JSON" }, 400);
+  }
+
+  try {
+    const answer = await generateText(
+      env,
+      "You are performing a gateway health check. Reply with exactly WORM_OK and no other text.",
+      "WORM_CONNECTION_TEST",
+      20
+    );
+    if (answer.trim() !== "WORM_OK") {
+      return json({ ok: false, modelResponded: true, error: "Model returned an unexpected health-check response" }, 502);
+    }
+    return json({
+      ok: true,
+      modelResponded: true,
+      model: env.GEMINI_MODEL || MODEL_FALLBACK
+    });
+  } catch (error) {
+    return json({ ok: false, modelResponded: false, error: safeError(error) }, 502);
+  }
+}
 
 async function handleChat(request, env) {
   let body;
