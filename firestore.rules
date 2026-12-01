@@ -16,6 +16,15 @@ service cloud.firestore {
       return data.keys().hasOnly(allowed);
     }
 
+    function validTaskTransition(from, to) {
+      return (from == "DRAFT" && to in ["VALIDATING", "CANCELLED"])
+        || (from == "VALIDATING" && to in ["AWAITING_APPROVAL", "QUEUED", "FAILED", "CANCELLED"])
+        || (from == "AWAITING_APPROVAL" && to in ["QUEUED", "CANCELLED"])
+        || (from == "QUEUED" && to in ["RUNNING", "CANCELLED"])
+        || (from == "RUNNING" && to in ["VERIFYING", "FAILED", "CANCELLED"])
+        || (from == "VERIFYING" && to in ["SUCCEEDED", "FAILED", "CANCELLED"]);
+    }
+
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid)
@@ -26,16 +35,29 @@ service cloud.firestore {
 
       match /tasks/{taskId} {
         allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid)
+        allow create: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "title", "objective", "agentId", "agentVersion", "status", "scope",
+            "inputRefs", "idempotencyKey", "createdAt", "updatedAt"
+          ])
+          && request.resource.data.status in ["AWAITING_APPROVAL", "QUEUED"]
+          && request.resource.data.title is string
+          && request.resource.data.objective is string
+          && request.resource.data.agentId is string
+          && request.resource.data.idempotencyKey == taskId;
+        allow update: if isOwner(uid)
           && onlyFields(request.resource.data, [
             "title", "objective", "agentId", "agentVersion", "status", "scope",
             "inputRefs", "idempotencyKey", "createdAt", "updatedAt",
             "startedAt", "finishedAt", "summary", "errorCode"
           ])
-          && request.resource.data.status in [
-            "DRAFT", "VALIDATING", "AWAITING_APPROVAL", "QUEUED",
-            "RUNNING", "VERIFYING", "SUCCEEDED", "FAILED", "CANCELLED"
-          ];
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "status", "updatedAt", "startedAt", "finishedAt", "summary", "errorCode"
+          ])
+          && (
+            (request.resource.data.status == resource.data.status)
+            || validTaskTransition(resource.data.status, request.resource.data.status)
+          );
         allow delete: if false;
 
         match /events/{eventId} {
@@ -44,7 +66,9 @@ service cloud.firestore {
             && onlyFields(request.resource.data, [
               "type", "message", "toStatus", "fromStatus", "createdAt",
               "traceId", "errorCode"
-            ]);
+            ])
+            && request.resource.data.type is string
+            && request.resource.data.message is string;
           allow update, delete: if false;
         }
       }
@@ -72,14 +96,28 @@ service cloud.firestore {
 
       match /approvals/{approvalId} {
         allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid)
+        allow create: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "taskId", "actionSummary", "targetSummary", "status",
+            "createdAt", "expiresAt"
+          ])
+          && request.resource.data.status == "PENDING"
+          && request.resource.data.taskId is string
+          && exists(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId))
+          && get(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId)).data.status == "AWAITING_APPROVAL";
+        allow update: if isOwner(uid)
           && onlyFields(request.resource.data, [
             "taskId", "actionSummary", "targetSummary", "status",
             "createdAt", "expiresAt", "decidedAt", "decisionByUid"
           ])
-          && request.resource.data.status in [
-            "PENDING", "APPROVED", "REJECTED", "EXPIRED"
-          ];
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "status", "decidedAt", "decisionByUid"
+          ])
+          && resource.data.status == "PENDING"
+          && request.resource.data.status in ["APPROVED", "REJECTED", "EXPIRED"]
+          && request.resource.data.taskId == resource.data.taskId
+          && request.resource.data.decisionByUid == uid
+          && request.resource.data.decidedAt is timestamp;
         allow delete: if false;
       }
 
