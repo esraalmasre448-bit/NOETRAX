@@ -3,9 +3,18 @@ package com.noetrax.app
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TaskStateMachineTest {
+    @Test fun voiceActionsRequireExactAllowlistedCommands() {
+        assertEquals("OPEN_WHATSAPP", VoiceDeviceAction.parse("افتح واتساب")?.id)
+        assertEquals("OPEN_CAMERA", VoiceDeviceAction.parse("افتح الكاميرا")?.id)
+        assertEquals("OPEN_SETTINGS", VoiceDeviceAction.parse("افتح الإعدادات")?.id)
+        assertNull(VoiceDeviceAction.parse("احذف كل الملفات"))
+        assertNull(VoiceDeviceAction.parse("أرسل رسالة إلى الجميع"))
+    }
+
     @Test fun approvalOutcomesQueueOnlyApprovedUnexpiredTasks() {
         assertEquals(ApprovalOutcome("APPROVED", "QUEUED"), TaskStateMachine.resolveApproval(true, false))
         assertEquals(ApprovalOutcome("REJECTED", "CANCELLED"), TaskStateMachine.resolveApproval(false, false))
