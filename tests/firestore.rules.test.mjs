@@ -57,11 +57,14 @@ test("owner can use the profile and every currently implemented data path", asyn
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "task-1", "events", "event-1"), { type: "CREATED", message: "Created", toStatus: "QUEUED" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "projects", "project-1"), { name: "private project" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "agents", "worm"), { enabled: true, policyClass: "read_only" }));
-  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "tasks", "approval-task"), taskData("approval-task", "AWAITING_APPROVAL")));
-  await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "approvals", "approval-task"), {
+  const { writeBatch } = await import("firebase/firestore");
+  const taskApprovalBatch = writeBatch(db);
+  taskApprovalBatch.set(doc(db, "users", OWNER_UID, "tasks", "approval-task"), taskData("approval-task", "AWAITING_APPROVAL"));
+  taskApprovalBatch.set(doc(db, "users", OWNER_UID, "approvals", "approval-task"), {
     taskId: "approval-task", actionSummary: "Run approved task",
     targetSummary: "Owner workspace", status: "PENDING"
-  }));
+  });
+  await assertSucceeds(taskApprovalBatch.commit());
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "integrations", "local"), { enabled: false }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1"), { title: "WORM" }));
   await assertSucceeds(setDoc(doc(db, "users", OWNER_UID, "conversations", "chat-1", "messages", "message-1"), { role: "user", text: "hello" }));
@@ -186,16 +189,18 @@ test("task transitions follow the server-side state machine", async () => {
 test("approval decisions must atomically match the task outcome", async () => {
   const db = env.authenticatedContext(OWNER_UID).firestore();
   const task = doc(db, "users", OWNER_UID, "tasks", "approval-task");
-  const approval = doc(db, "users", OWNER_UID, "approvals", "approval-1");
-  await assertSucceeds(setDoc(task, taskData("approval-task", "AWAITING_APPROVAL")));
-  await assertSucceeds(setDoc(approval, {
+  const approval = doc(db, "users", OWNER_UID, "approvals", "approval-task");
+  const { writeBatch } = await import("firebase/firestore");
+  const create = writeBatch(db);
+  create.set(task, taskData("approval-task", "AWAITING_APPROVAL"));
+  create.set(approval, {
     taskId: "approval-task", actionSummary: "Run task",
     targetSummary: "Workspace", status: "PENDING"
-  }));
+  });
+  await assertSucceeds(create.commit());
   await assertFails(updateDoc(approval, {
     status: "APPROVED", decisionByUid: OWNER_UID, decidedAt: new Date()
   }));
-  const { writeBatch } = await import("firebase/firestore");
   const batch = writeBatch(db);
   batch.update(task, { status: "QUEUED" });
   batch.update(approval, {
