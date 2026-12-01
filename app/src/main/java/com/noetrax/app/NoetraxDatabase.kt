@@ -190,40 +190,35 @@ class NoetraxDatabase(
 
             val expiresAt = approval.getTimestamp("expiresAt")
             val expired = expiresAt != null && expiresAt <= com.google.firebase.Timestamp.now()
-            val finalApproved = approved && !expired
-            val nextTaskStatus = if (finalApproved) "QUEUED" else "CANCELLED"
-            TaskStateMachine.requireTransition(previousStatus, nextTaskStatus)
+            val outcome = TaskStateMachine.resolveApproval(approved, expired)
+            TaskStateMachine.requireTransition(previousStatus, outcome.taskStatus)
 
             val eventRef = taskRef.collection("events").document()
             transaction.update(
                 approvalRef,
                 mapOf(
-                    "status" to when {
-                        expired -> "EXPIRED"
-                        finalApproved -> "APPROVED"
-                        else -> "REJECTED"
-                    },
+                    "status" to outcome.approvalStatus,
                     "decidedAt" to FieldValue.serverTimestamp(),
                     "decisionByUid" to uid
                 )
             )
             val taskUpdates = mutableMapOf<String, Any>(
-                "status" to nextTaskStatus,
+                "status" to outcome.taskStatus,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
-            if (!finalApproved) taskUpdates["finishedAt"] = FieldValue.serverTimestamp()
+            if (outcome.taskStatus == "CANCELLED") taskUpdates["finishedAt"] = FieldValue.serverTimestamp()
             transaction.update(taskRef, taskUpdates)
             transaction.set(
                 eventRef,
                 mapOf(
                     "type" to "APPROVAL_DECIDED",
-                    "message" to when {
-                        expired -> "انتهت مهلة الموافقة؛ أُلغيت المهمة"
-                        finalApproved -> "تمت الموافقة وأُضيفت المهمة إلى قائمة الانتظار"
+                    "message" to when (outcome.approvalStatus) {
+                        "EXPIRED" -> "انتهت مهلة الموافقة؛ أُلغيت المهمة"
+                        "APPROVED" -> "تمت الموافقة وأُضيفت المهمة إلى قائمة الانتظار"
                         else -> "رُفض الطلب وأُلغيت المهمة"
                     },
                     "fromStatus" to previousStatus,
-                    "toStatus" to nextTaskStatus,
+                    "toStatus" to outcome.taskStatus,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "traceId" to taskId
                 )
