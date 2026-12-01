@@ -153,18 +153,24 @@ class NoetraxDatabase(
     }
 
     fun createApproval(taskId: String, actionSummary: String, targetSummary: String, expiresAt: Any? = null): Task<DocumentReference> {
-        val ref = collection("approvals").document()
+        val taskRef = collection("tasks").document(taskId)
+        val approvalRef = collection("approvals").document()
         val data = mutableMapOf<String, Any>(
             "taskId" to taskId,
-            "actionSummary" to actionSummary,
-            "targetSummary" to targetSummary,
+            "actionSummary" to actionSummary.take(500),
+            "targetSummary" to targetSummary.take(500),
             "status" to "PENDING",
             "createdAt" to FieldValue.serverTimestamp()
         )
         if (expiresAt != null) data["expiresAt"] = expiresAt
-        return ref.set(data).continueWith { task ->
-            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ طلب الموافقة")
-            ref
+        return db.runTransaction { transaction ->
+            val task = transaction.get(taskRef)
+            check(task.exists()) { "المهمة المرتبطة بطلب الموافقة غير موجودة" }
+            check(task.getString("status") == "AWAITING_APPROVAL") {
+                "لا يمكن إنشاء طلب موافقة لمهمة ليست بانتظار الموافقة"
+            }
+            transaction.set(approvalRef, data)
+            approvalRef
         }
     }
 
