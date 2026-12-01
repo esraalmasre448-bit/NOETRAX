@@ -81,6 +81,8 @@ fun WormChatScreen(onBack: () -> Unit) {
     var artifactStorageStatus by remember { mutableStateOf("الملفات لا تُحفظ سحابياً إلا عند اختيارك ذلك") }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        // Never show a previous APK's report after the user selects a different file.
+        apkReport = ""
         selectedFile = uri
         selectedName = uri?.let { wormDisplayName(context, it) }.orEmpty()
     }
