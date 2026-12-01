@@ -88,7 +88,7 @@ private val modules = listOf(
     Module("ورم جيبتي", "المحادثة وتحليل الملفات وتنسيق العقول", Icons.Default.AutoAwesome, "يتطلب إعداد الخادم"),
     Module("مساعد رَنيماترونيكس", "مساعد Android صوتي وردود WORM GPT عند الاستدعاء", Icons.Default.RecordVoiceOver, "صوتي"),
     Module("DEV STUDIO", "بيئة تطوير وبناء التطبيقات", Icons.Default.Code, "قيد البناء"),
-    Module("CYBER LAB", "مختبر الأمن والاختبارات المصرّح بها", Icons.Default.Shield, "قيد البناء"),
+    Module("CYBER LAB", "تحليل APK ساكن ومراجعة مؤشرات الأمان", Icons.Default.Shield, "فحص APK محلي"),
     Module("APP LAB", "تصميم التطبيقات وتصديرها", Icons.Default.Apps, "قيد البناء"),
     Module("DATABASE AI", "تصميم البيانات وإدارتها", Icons.Default.Storage, "قيد البناء"),
     Module("RANEEMATRONIX AGENTS", "وكلاء تنفيذ المهام", Icons.Default.Hub, "قيد البناء"),
@@ -157,6 +157,7 @@ private fun NoetraxApp(permissionVersion: Int) {
                     "مساحة البيانات" -> DatabaseWorkspaceScreen { page = "الرئيسية" }
                     "الخزنة المشفرة" -> EncryptedVaultScreen { page = "الرئيسية" }
                     "DEV STUDIO" -> DevStudioScreen { page = "الرئيسية" }
+                    "CYBER LAB" -> CyberLabScreen { page = "الرئيسية" }
                     else -> ModuleScreen(page) { page = "الرئيسية" }
                 }
             }
