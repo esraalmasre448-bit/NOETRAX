@@ -182,6 +182,7 @@ class LocalProjectStore(private val projectsDirectory: File) {
         try {
             val archiveInfo = Properties()
             val importedFiles = mutableSetOf<String>()
+            var archiveInfoSeen = false
             var totalUncompressed = 0
             var fileCount = 0
             ZipInputStream(ByteArrayInputStream(archiveBytes)).use { zip ->
@@ -193,6 +194,8 @@ class LocalProjectStore(private val projectsDirectory: File) {
                         continue
                     }
                     if (cleanPath == ARCHIVE_INFO_FILE) {
+                        require(!archiveInfoSeen) { "الأرشيف يحتوي على بيانات تعريف مكررة." }
+                        archiveInfoSeen = true
                         val bytes = readZipEntry(zip, MAX_SOURCE_FILE_BYTES)
                         archiveInfo.load(ByteArrayInputStream(bytes))
                     } else {
