@@ -107,8 +107,8 @@ service cloud.firestore {
               request.resource.data.keys().hasAll(["taskId"])
               && request.resource.data.taskId is string
               && !request.resource.data.keys().hasAny(["workspaceId", "runId"])
-              && exists(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId))
-              && get(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId)).data.status == "AWAITING_APPROVAL"
+              && existsAfter(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId))
+              && getAfter(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId)).data.status == "AWAITING_APPROVAL"
             )
             || (
               request.resource.data.keys().hasAll(["workspaceId", "runId"])
