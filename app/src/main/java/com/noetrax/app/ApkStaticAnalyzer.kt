@@ -57,10 +57,12 @@ internal object ApkStaticAnalyzer {
             info.providers.orEmpty().forEach { add("Provider: ${it.name} • exported=${it.exported}") }
         }
         val appFlags = info.applicationInfo?.flags ?: 0
+        @Suppress("DEPRECATION")
+        val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
         return buildString {
             appendLine("تقرير التحليل الساكن المحلي — لم يتم تثبيت التطبيق أو تشغيله")
             appendLine("Package: ${info.packageName}")
-            appendLine("Version: ${info.versionName ?: "غير محدد"} (code ${if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()})")
+            appendLine("Version: ${info.versionName ?: "غير محدد"} (code $versionCode)")
             appendLine("Size: $sizeBytes bytes")
             appendLine("Debuggable: ${appFlags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0}")
             appendLine()
