@@ -98,14 +98,14 @@ service cloud.firestore {
         allow read: if isOwner(uid);
         allow create: if isOwner(uid)
           && onlyFields(request.resource.data, [
-            "taskId", "actionSummary", "targetSummary", "status",
+            "taskId", "workspaceId", "runId", "actionSummary", "targetSummary", "status",
             "createdAt", "expiresAt"
           ])
           && request.resource.data.status == "PENDING"
-          && request.resource.data.taskId is string
           && (
             (
               request.resource.data.keys().hasAll(["taskId"])
+              && request.resource.data.taskId is string
               && !request.resource.data.keys().hasAny(["workspaceId", "runId"])
               && exists(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId))
               && get(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId)).data.status == "AWAITING_APPROVAL"
@@ -121,14 +121,24 @@ service cloud.firestore {
         allow update: if isOwner(uid)
           && onlyFields(request.resource.data, [
             "taskId", "actionSummary", "targetSummary", "status",
-            "createdAt", "expiresAt", "decidedAt", "decisionByUid"
+            "workspaceId", "runId", "createdAt", "expiresAt", "decidedAt", "decisionByUid"
           ])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "status", "decidedAt", "decisionByUid"
           ])
           && resource.data.status == "PENDING"
           && request.resource.data.status in ["APPROVED", "REJECTED", "EXPIRED"]
-          && request.resource.data.taskId == resource.data.taskId
+          && (
+            (
+              resource.data.keys().hasAll(["taskId"])
+              && request.resource.data.taskId == resource.data.taskId
+            )
+            || (
+              resource.data.keys().hasAll(["workspaceId", "runId"])
+              && request.resource.data.workspaceId == resource.data.workspaceId
+              && request.resource.data.runId == resource.data.runId
+            )
+          )
           && request.resource.data.decisionByUid == uid
           && request.resource.data.decidedAt is timestamp
           && (
@@ -139,8 +149,12 @@ service cloud.firestore {
             )
             || (
               resource.data.keys().hasAll(["workspaceId", "runId"])
-              && getAfter(/databases/$(database)/documents/users/$(uid)/workspaces/$(resource.data.workspaceId)/runs/$(resource.data.runId)).data.status
-                == (request.resource.data.status == "APPROVED" ? "QUEUED" : "CANCELLED")
+              && (
+                (request.resource.data.status == "APPROVED"
+                  && getAfter(/databases/$(database)/documents/users/$(uid)/workspaces/$(resource.data.workspaceId)/runs/$(resource.data.runId)).data.status == "QUEUED")
+                || (request.resource.data.status in ["REJECTED", "EXPIRED"]
+                  && getAfter(/databases/$(database)/documents/users/$(uid)/workspaces/$(resource.data.workspaceId)/runs/$(resource.data.runId)).data.status == "CANCELLED")
+              )
             )
           );
         allow delete: if false;
@@ -211,8 +225,12 @@ service cloud.firestore {
             && (
               resource.data.status != "AWAITING_APPROVAL"
               || (
-                getAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(resource.data.approvalId)).data.status
-                  == (request.resource.data.status == "QUEUED" ? "APPROVED" : "REJECTED")
+                (
+                (request.resource.data.status == "QUEUED"
+                  && getAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(resource.data.approvalId)).data.status == "APPROVED")
+                || (request.resource.data.status == "CANCELLED"
+                  && getAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(resource.data.approvalId)).data.status in ["REJECTED", "EXPIRED"])
+              )
               )
             );
           allow delete: if false;
