@@ -9,6 +9,10 @@ internal data class VoiceDeviceAction(val id: String, val label: String) {
         fun parse(spoken: String): VoiceDeviceAction? {
             val command = spoken.trim()
                 .lowercase()
+                .replace('أ', 'ا')
+                .replace('إ', 'ا')
+                .replace('آ', 'ا')
+                .replace('ى', 'ي')
                 .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
                 .replace(Regex("[،,.!؟?]+"), " ")
                 .replace(Regex("\\s+"), " ")
