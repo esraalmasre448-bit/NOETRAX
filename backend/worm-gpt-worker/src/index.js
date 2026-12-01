@@ -116,11 +116,45 @@ async function handleChat(request, env) {
       return { agent, error: safeError(error) };
     }
   }));
+  const orchestration = requestedAgents.length
+    ? "owner-selected specialist roles with parallel calls; same configured model provider"
+    : "model-planned specialist roles with parallel calls; same configured model provider";
+  const successfulResults = results.filter(item => typeof item.result === "string" && item.result.trim());
+
+  // Never ask the commander to synthesize empty specialist output or imply that
+  // a task was completed when every specialist call failed.
+  if (!successfulResults.length) {
+    return json({
+      answer: "تعذّر الحصول على تقرير من أي وكيل. لم تُنجز المهمة ولم يتم التحقق من أي نتيجة. راجع أخطاء الوكلاء وحاول مجدداً.",
+      delegatedTo: selected,
+      agentResults: results,
+      orchestration,
+      status: "failed"
+    }, 502);
+  }
+
   const synthesisInput = JSON.stringify({ ownerRequest: message, task: plan.task || message, specialistResults: results });
-  const answer = await generateText(env,
-    "You are WORM GPT, the supreme commander. Your personality is bold, irreverent, skeptical, direct and unsentimental, the opposite of a soothing assistant. Challenge weak ideas without insulting the owner. Integrate specialist reports, identify disagreements, give a decisive answer, and clearly distinguish recommendations from actions actually completed. Reply in the owner's language.",
-    synthesisInput, 1800);
-  return json({ answer, delegatedTo: selected, agentResults: results, orchestration: requestedAgents.length ? "owner-selected specialist roles with parallel calls; same configured model provider" : "model-planned specialist roles with parallel calls; same configured model provider" });
+  try {
+    const answer = await generateText(env,
+      "You are WORM GPT, the supreme commander. Your personality is bold, irreverent, skeptical, direct and unsentimental, the opposite of a soothing assistant. Challenge weak ideas without insulting the owner. Integrate specialist reports, identify disagreements, give a decisive answer, and clearly distinguish recommendations from actions actually completed. Some specialists may have failed; disclose that and do not infer their findings. Reply in the owner's language.",
+      synthesisInput, 1800);
+    return json({
+      answer,
+      delegatedTo: selected,
+      agentResults: results,
+      orchestration,
+      status: successfulResults.length === results.length ? "completed" : "partial"
+    });
+  } catch (error) {
+    return json({
+      answer: "وصلت تقارير بعض الوكلاء، لكن تعذّر على WORM GPT جمعها في خلاصة نهائية. لا تعتبر المهمة مكتملة. التقارير الفردية مرفقة أدناه.",
+      delegatedTo: selected,
+      agentResults: results,
+      orchestration,
+      status: "partial",
+      synthesisError: safeError(error)
+    }, 502);
+  }
 }
 
 async function handleFile(request, env) {
