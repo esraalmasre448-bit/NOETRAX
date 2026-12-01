@@ -3,6 +3,13 @@ package com.noetrax.app
 import java.util.Properties
 import java.io.File
 import java.util.UUID
+import java.io.InputStream
+import java.io.OutputStream
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 data class LocalProject(
     val id: String,
@@ -20,6 +27,10 @@ class LocalProjectStore(private val projectsDirectory: File) {
         const val MAX_SOURCE_FILE_BYTES = 1024 * 1024
         private const val METADATA_FILE = ".noetrax-project.json"
         private val SUPPORTED_LANGUAGES = setOf("Kotlin", "Python", "Java", "JavaScript", "HTML/CSS")
+        private const val ARCHIVE_INFO_FILE = ".noetrax-archive.properties"
+        private const val MAX_ARCHIVE_COMPRESSED_BYTES = 25 * 1024 * 1024
+        private const val MAX_ARCHIVE_UNCOMPRESSED_BYTES = 20 * 1024 * 1024
+        private const val MAX_ARCHIVE_FILES = 1000
     }
 
     fun createProject(name: String, language: String): LocalProject {
@@ -112,6 +123,137 @@ class LocalProjectStore(private val projectsDirectory: File) {
         val file = resolveFile(projectId, relativePath)
         require(file.isFile) { "الملف غير موجود." }
         check(file.delete()) { "تعذّر حذف الملف." }
+    }
+
+
+    fun exportProjectZip(projectId: String, output: OutputStream) {
+        val project = listProjects().firstOrNull { it.id == projectId } ?: error("المشروع غير موجود.")
+        val root = projectDirectory(projectId).canonicalFile
+        ZipOutputStream(output.buffered()).use { zip ->
+            val infoBytes = ByteArrayOutputStream().use { buffer ->
+                Properties().apply {
+                    setProperty("name", project.name)
+                    setProperty("language", project.language)
+                }.store(buffer, "RANEEMATRONIX project archive")
+                buffer.toByteArray()
+            }
+            zip.putNextEntry(ZipEntry(ARCHIVE_INFO_FILE))
+            zip.write(infoBytes)
+            zip.closeEntry()
+
+            val files = listFiles(projectId)
+            require(files.size <= MAX_ARCHIVE_FILES) { "المشروع يحتوي على ملفات أكثر من حد التصدير." }
+            var total = 0
+            files.forEach { relative ->
+                val file = File(root, relative).canonicalFile
+                require(file.path.startsWith(root.path + File.separator)) { "مسار ملف خارج المشروع." }
+                val bytes = file.readBytes()
+                require(bytes.size <= MAX_SOURCE_FILE_BYTES) { "أحد ملفات المشروع يتجاوز 1 ميغابايت." }
+                total += bytes.size
+                require(total <= MAX_ARCHIVE_UNCOMPRESSED_BYTES) { "حجم المشروع يتجاوز حد التصدير 20 ميغابايت." }
+                zip.putNextEntry(ZipEntry(relative))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+    }
+
+    fun importProjectZip(input: InputStream, projectName: String): LocalProject {
+        val cleanName = projectName.trim()
+        require(cleanName.isNotEmpty() && cleanName.length <= 60) { "اسم المشروع يجب أن يكون بين 1 و60 محرفاً." }
+        val archiveBytes = ByteArrayOutputStream().use { output ->
+            val buffer = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= MAX_ARCHIVE_COMPRESSED_BYTES) { "ملف الأرشيف يتجاوز 25 ميغابايت." }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        require(archiveBytes.isNotEmpty()) { "ملف الأرشيف فارغ." }
+
+        check(projectsDirectory.exists() || projectsDirectory.mkdirs()) { "تعذّر إنشاء مجلد المشاريع." }
+        val staging = File(projectsDirectory, ".archive-staging-" + UUID.randomUUID())
+        check(staging.mkdirs()) { "تعذّر إنشاء مساحة الاستيراد المؤقتة." }
+        var importedProject: LocalProject? = null
+        try {
+            val archiveInfo = Properties()
+            val importedFiles = mutableSetOf<String>()
+            var totalUncompressed = 0
+            var fileCount = 0
+            ZipInputStream(ByteArrayInputStream(archiveBytes)).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val cleanPath = validateArchivePath(entry.name, entry.isDirectory)
+                    if (entry.isDirectory) {
+                        zip.closeEntry()
+                        continue
+                    }
+                    if (cleanPath == ARCHIVE_INFO_FILE) {
+                        val bytes = readZipEntry(zip, MAX_SOURCE_FILE_BYTES)
+                        archiveInfo.load(ByteArrayInputStream(bytes))
+                    } else {
+                        require(cleanPath != METADATA_FILE) { "الأرشيف يحاول استبدال بيانات المشروع الداخلية." }
+                        require(importedFiles.add(cleanPath)) { "الأرشيف يحتوي على اسم ملف مكرر." }
+                        fileCount++
+                        require(fileCount <= MAX_ARCHIVE_FILES) { "الأرشيف يحتوي على ملفات أكثر من الحد 1000." }
+                        val bytes = readZipEntry(zip, MAX_SOURCE_FILE_BYTES)
+                        totalUncompressed += bytes.size
+                        require(totalUncompressed <= MAX_ARCHIVE_UNCOMPRESSED_BYTES) { "المحتوى المفكوك يتجاوز حد 20 ميغابايت." }
+                        val target = File(staging, cleanPath).canonicalFile
+                        val stagingRoot = staging.canonicalFile
+                        require(target.path.startsWith(stagingRoot.path + File.separator)) { "مسار ملف خارج مساحة الاستيراد." }
+                        check(target.parentFile?.exists() == true || target.parentFile?.mkdirs() == true) {
+                            "تعذّر إنشاء مجلد ملف مستورد."
+                        }
+                        target.writeBytes(bytes)
+                    }
+                    zip.closeEntry()
+                }
+            }
+            require(fileCount > 0) { "الأرشيف لا يحتوي على ملفات مصدر." }
+            val language = archiveInfo.getProperty("language")?.takeIf { it in SUPPORTED_LANGUAGES } ?: "Kotlin"
+            importedProject = createProject(cleanName, language)
+            importedFiles.forEach { relative ->
+                val bytes = File(staging, relative).readBytes()
+                saveFile(importedProject.id, relative, String(bytes, Charsets.UTF_8))
+            }
+            return importedProject
+        } catch (error: Exception) {
+            importedProject?.let { projectDirectory(it.id).deleteRecursively() }
+            throw error
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
+    private fun readZipEntry(zip: ZipInputStream, limit: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val count = zip.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= limit) { "أحد ملفات الأرشيف يتجاوز حد 1 ميغابايت." }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
+    private fun validateArchivePath(rawName: String, directory: Boolean): String {
+        val normalized = rawName.replace(92.toChar(), '/').removeSuffix(if (directory) "/" else "")
+        require(normalized.isNotBlank() && !normalized.startsWith("/") &&
+            !Regex("^[A-Za-z]:").containsMatchIn(normalized)
+        ) { "الأرشيف يحتوي على مسار مطلق غير مسموح." }
+        val segments = normalized.split('/')
+        require(segments.none { it.isBlank() || it == "." || it == ".." }) {
+            "الأرشيف يحتوي على مسار انتقال غير مسموح."
+        }
+        return normalized
     }
 
     private fun resolveFile(projectId: String, relativePath: String): File {
