@@ -71,11 +71,13 @@ internal object CsvDataAnalyzer {
                 when (ch) {
                     '"' -> if (cell.isEmpty()) quoted = true else cell.append(ch)
                     ',' -> {
+                        require(row.size < MAX_COLUMNS) { "عدد الأعمدة يتجاوز الحد 200." }
                         row.add(cell.toString())
                         cell.setLength(0)
                     }
                     '\n' -> {
                         row.add(cell.toString())
+                        require(row.size <= MAX_COLUMNS) { "عدد الأعمدة يتجاوز الحد 200." }
                         rows.add(row)
                         row = mutableListOf()
                         cell.setLength(0)
@@ -99,6 +101,7 @@ internal object CsvDataAnalyzer {
             (text.isNotEmpty() && text.last() != '\n' && text.last() != '\r')
         ) {
             row.add(cell.toString())
+            require(row.size <= MAX_COLUMNS) { "عدد الأعمدة يتجاوز الحد 200." }
             rows.add(row)
         }
         return rows
