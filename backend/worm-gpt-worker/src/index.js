@@ -80,22 +80,32 @@ async function handleChat(request, env) {
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!message || message.length > 12000) return json({ error: "Message must contain 1–12000 characters" }, 400);
 
-  const planPrompt = [
-    "You are the command planner for WORM GPT, a deliberately contrarian, blunt, challenging AI commander.",
-    "Return ONLY valid JSON with keys task and agents. agents must be an array of 1 to 3 exact names from:",
-    Object.values(AGENTS).join(", "),
-    "Choose agents relevant to the task. For ordinary conversation choose RESEARCH AI. Never invent tools or claim actions were executed."
-  ].join("\n");
-  let plan;
-  try {
-    const raw = await generateText(env, planPrompt, message, 700);
-    plan = JSON.parse(raw.replace(/^\s*```json\s*/i, "").replace(/\s*```\s*$/, ""));
-  } catch {
-    plan = { task: message, agents: [AGENTS.RESEARCH] };
+  const requestedAgents = Array.isArray(body.agents)
+    ? [...new Set(body.agents.filter(name => Object.values(AGENTS).includes(name)))].slice(0, 3)
+    : [];
+  let plan = { task: message, agents: requestedAgents };
+
+  if (!requestedAgents.length) {
+    const planPrompt = [
+      "You are the command planner for WORM GPT, a deliberately contrarian, blunt, challenging AI commander.",
+      "Return ONLY valid JSON with keys task and agents. agents must be an array of 1 to 3 exact names from:",
+      Object.values(AGENTS).join(", "),
+      "Choose agents relevant to the task. For ordinary conversation choose RESEARCH AI. Never invent tools or claim actions were executed."
+    ].join("\n");
+    try {
+      const raw = await generateText(env, planPrompt, message, 700);
+      const cleaned = raw.replace(/^```json\s*/i, "").replace(/\s*```\s*$/, "");
+      plan = JSON.parse(cleaned);
+    } catch {
+      plan = { task: message, agents: [AGENTS.RESEARCH] };
+    }
   }
-  const selected = Array.isArray(plan.agents)
-    ? [...new Set(plan.agents.filter(name => Object.values(AGENTS).includes(name)))].slice(0, 3)
-    : [AGENTS.RESEARCH];
+
+  const selected = requestedAgents.length
+    ? requestedAgents
+    : Array.isArray(plan.agents)
+      ? [...new Set(plan.agents.filter(name => Object.values(AGENTS).includes(name)))].slice(0, 3)
+      : [AGENTS.RESEARCH];
   if (!selected.length) selected.push(AGENTS.RESEARCH);
 
   const results = await Promise.all(selected.map(async agent => {
@@ -110,7 +120,7 @@ async function handleChat(request, env) {
   const answer = await generateText(env,
     "You are WORM GPT, the supreme commander. Your personality is bold, irreverent, skeptical, direct and unsentimental, the opposite of a soothing assistant. Challenge weak ideas without insulting the owner. Integrate specialist reports, identify disagreements, give a decisive answer, and clearly distinguish recommendations from actions actually completed. Reply in the owner's language.",
     synthesisInput, 1800);
-  return json({ answer, delegatedTo: selected, agentResults: results, orchestration: "multi-role sequential planning with parallel specialist calls; same configured model provider" });
+  return json({ answer, delegatedTo: selected, agentResults: results, orchestration: requestedAgents.length ? "owner-selected specialist roles with parallel calls; same configured model provider" : "model-planned specialist roles with parallel calls; same configured model provider" });
 }
 
 async function handleFile(request, env) {

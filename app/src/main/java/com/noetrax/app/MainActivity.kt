@@ -91,7 +91,7 @@ private val modules = listOf(
     Module("CYBER LAB", "تحليل APK ساكن ومراجعة مؤشرات الأمان", Icons.Default.Shield, "فحص APK محلي"),
     Module("APP LAB", "تصميم التطبيقات وتصديرها", Icons.Default.Apps, "قيد البناء"),
     Module("DATABASE AI", "تصميم البيانات وإدارتها", Icons.Default.Storage, "قيد البناء"),
-    Module("RANEEMATRONIX AGENTS", "وكلاء تنفيذ المهام", Icons.Default.Hub, "قيد البناء"),
+    Module("RANEEMATRONIX AGENTS", "تنسيق الوكلاء واختيار التخصصات", Icons.Default.Hub, "تنسيق مباشر"),
     Module("DEV STUDIO", "إنشاء المشاريع وتحرير ملفات المصدر محلياً", Icons.Default.Code, "محرر محلي"),
     Module("الخزنة المشفرة", "حفظ الأسرار محلياً بتشفير Android Keystore", Icons.Default.Lock, "تشفير محلي"),
     Module("مساحة البيانات", "حفظ ومراجعة مشاريع ومهام Firestore", Icons.Default.Storage, "اتصال مباشر"),
@@ -158,6 +158,7 @@ private fun NoetraxApp(permissionVersion: Int) {
                     "الخزنة المشفرة" -> EncryptedVaultScreen { page = "الرئيسية" }
                     "DEV STUDIO" -> DevStudioScreen { page = "الرئيسية" }
                     "CYBER LAB" -> CyberLabScreen { page = "الرئيسية" }
+                    "RANEEMATRONIX AGENTS" -> AgentOrchestrationScreen { page = "الرئيسية" }
                     else -> ModuleScreen(page) { page = "الرئيسية" }
                 }
             }
