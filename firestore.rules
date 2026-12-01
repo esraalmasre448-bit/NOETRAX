@@ -7,19 +7,225 @@ service cloud.firestore {
     }
 
     function isOwner(uid) {
-      return signedIn() && request.auth.uid == uid;
+      return signedIn()
+        && request.auth.uid == uid
+        && uid == "ZZK2wGHUDmUXDcZlilVbEkeJj5v2";
     }
 
-    // Single-owner mode: all application data is isolated below users/{uid}.
-    match /users/{uid} {
-      allow read, write: if isOwner(uid);
+    function onlyFields(data, allowed) {
+      return data.keys().hasOnly(allowed);
+    }
 
-      match /{document=**} {
-        allow read, write: if isOwner(uid);
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && onlyFields(request.resource.data, [
+          "displayName", "locale", "preferences", "createdAt", "updatedAt"
+        ]);
+      allow delete: if false;
+
+      match /tasks/{taskId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "title", "objective", "agentId", "agentVersion", "status", "scope",
+            "inputRefs", "idempotencyKey", "createdAt", "updatedAt",
+            "startedAt", "finishedAt", "summary", "errorCode"
+          ])
+          && request.resource.data.status in [
+            "DRAFT", "VALIDATING", "AWAITING_APPROVAL", "QUEUED",
+            "RUNNING", "VERIFYING", "SUCCEEDED", "FAILED", "CANCELLED"
+          ];
+        allow delete: if false;
+
+        match /events/{eventId} {
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && onlyFields(request.resource.data, [
+              "type", "message", "toStatus", "fromStatus", "createdAt",
+              "traceId", "errorCode"
+            ]);
+          allow update, delete: if false;
+        }
+      }
+
+      match /projects/{projectId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "name", "platform", "status", "artifactRefs", "createdAt", "updatedAt"
+          ]);
+        allow delete: if false;
+      }
+
+      match /agents/{agentId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "name", "version", "capabilities", "policyClass", "enabled", "updatedAt"
+          ])
+          && request.resource.data.policyClass in [
+            "read_only", "workspace_write", "external_side_effect"
+          ];
+        allow delete: if false;
+      }
+
+      match /approvals/{approvalId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "taskId", "actionSummary", "targetSummary", "status",
+            "createdAt", "expiresAt", "decidedAt", "decisionByUid"
+          ])
+          && request.resource.data.status in [
+            "PENDING", "APPROVED", "REJECTED", "EXPIRED"
+          ];
+        allow delete: if false;
+      }
+
+      match /integrations/{integrationId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "provider", "displayName", "enabled", "scopes", "updatedAt"
+          ]);
+        allow delete: if false;
+      }
+
+      // Shared metadata model for every NOETRAX lab and workspace.
+      match /workspaces/{workspaceId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "name", "kind", "description", "status", "settings", "createdAt", "updatedAt"
+          ])
+          && request.resource.data.kind in [
+            "DEV", "CYBER", "APP", "GAME", "ROBOTICS", "DATA", "RESEARCH", "AUTOMATION", "CLOUD"
+          ]
+          && request.resource.data.status in ["ACTIVE", "PAUSED", "ARCHIVED"];
+        allow delete: if false;
+
+        match /runs/{runId} {
+          allow read: if isOwner(uid);
+          allow create, update: if isOwner(uid)
+            && onlyFields(request.resource.data, [
+              "workspaceId", "module", "operation", "status", "requestedByUid",
+              "inputRefs", "outputRefs", "summary", "errorCode",
+              "createdAt", "updatedAt", "startedAt", "finishedAt"
+            ])
+            && request.resource.data.module in [
+              "DEV", "CYBER", "APP", "GAME", "ROBOTICS", "DATA",
+              "RESEARCH", "AUTOMATION", "CLOUD", "WORM"
+            ]
+            && request.resource.data.status in [
+              "AWAITING_APPROVAL", "QUEUED", "RUNNING", "VERIFYING",
+              "SUCCEEDED", "FAILED", "CANCELLED"
+            ]
+            && request.resource.data.requestedByUid == uid;
+          allow delete: if false;
+        }
+
+        match /assets/{assetId} {
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && onlyFields(request.resource.data, [
+              "workspaceId", "name", "mimeType", "sizeBytes", "sha256", "storagePath", "createdAt"
+            ])
+            && request.resource.data.sizeBytes is int
+            && request.resource.data.sizeBytes > 0
+            && request.resource.data.sizeBytes <= 20 * 1024 * 1024;
+          allow update, delete: if false;
+        }
+      }
+
+      match /devices/{deviceId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "deviceName", "platform", "appVersion", "enabled", "lastSeenAt", "updatedAt"
+          ])
+          && request.resource.data.platform in ["ANDROID", "OTHER"];
+        allow delete: if false;
+      }
+
+      match /backups/{backupId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "storagePath", "sizeBytes", "sha256", "format", "status", "createdAt", "updatedAt"
+          ])
+          && request.resource.data.sizeBytes is int
+          && request.resource.data.sizeBytes > 0
+          && request.resource.data.format in ["NOETRAX_JSON_V1", "ZIP_V1"]
+          && request.resource.data.status in ["PENDING", "READY", "FAILED"];
+        allow delete: if false;
+      }
+
+      // Catalog only: actual secrets and encryption keys must live in a secure vault service.
+      match /vaultItems/{itemId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "label", "category", "secretReference", "createdAt", "updatedAt"
+          ])
+          && request.resource.data.category in [
+            "PASSWORD", "API_TOKEN", "CERTIFICATE", "NOTE", "KEY_REFERENCE"
+          ];
+        allow delete: if false;
+      }
+
+      match /conversations/{conversationId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "title", "lastMessagePreview", "createdAt", "updatedAt"
+          ]);
+        allow delete: if false;
+
+        match /messages/{messageId} {
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && onlyFields(request.resource.data, [
+              "role", "text", "attachmentRefs", "createdAt"
+            ])
+            && request.resource.data.role in ["user", "assistant", "system", "agent"];
+          allow update, delete: if false;
+        }
+      }
+
+      match /artifacts/{artifactId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "name", "mimeType", "sizeBytes", "sha256", "storagePath", "createdAt"
+          ])
+          && request.resource.data.sizeBytes is int
+          && request.resource.data.sizeBytes > 0
+          && request.resource.data.sizeBytes <= 20 * 1024 * 1024;
+      }
+
+      match /auditEvents/{eventId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "eventType", "actorUid", "targetType", "targetId",
+            "createdAt", "result", "details"
+          ])
+          && request.resource.data.actorUid == uid
+          && request.resource.data.result in ["SUCCESS", "DENIED", "FAILED"];
+        allow update, delete: if false;
+      }
+
+      match /notificationEvents/{eventId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && onlyFields(request.resource.data, [
+            "sourcePackage", "title", "body", "receivedAt", "syncConsentVersion"
+          ]);
+        allow update, delete: if false;
       }
     }
 
-    // Deny every path outside the authenticated owner's data tree.
     match /{document=**} {
       allow read, write: if false;
     }

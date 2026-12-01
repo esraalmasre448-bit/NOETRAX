@@ -85,8 +85,8 @@ class MainActivity : ComponentActivity() {
 private data class Module(val title: String, val subtitle: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val state: String)
 
 private val modules = listOf(
-    Module("ورم جيبتي", "القائد الأعلى وتنسيق العقول المتخصصة", Icons.Default.AutoAwesome, "قيد التوصيل"),
-    Module("مساعد رَنيماترونيكس", "العقل المركزي وتنسيق المهام", Icons.Default.AutoAwesome, "قيد البناء"),
+    Module("ورم جيبتي", "المحادثة وتحليل الملفات وتنسيق العقول", Icons.Default.AutoAwesome, "يتطلب إعداد الخادم"),
+    Module("مساعد رَنيماترونيكس", "مساعد Android صوتي وردود WORM GPT عند الاستدعاء", Icons.Default.RecordVoiceOver, "صوتي"),
     Module("DEV STUDIO", "بيئة تطوير وبناء التطبيقات", Icons.Default.Code, "قيد البناء"),
     Module("CYBER LAB", "مختبر الأمن والاختبارات المصرّح بها", Icons.Default.Shield, "قيد البناء"),
     Module("APP LAB", "تصميم التطبيقات وتصديرها", Icons.Default.Apps, "قيد البناء"),
@@ -462,7 +462,16 @@ private fun Dashboard(permissionVersion: Int, stopped: Boolean, onStop: () -> Un
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Gold) },
             placeholder = { Text("ابحث عن وحدة أو مختبر…", color = Muted) }, shape = RoundedCornerShape(15.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Blood, unfocusedBorderColor = Line, focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Gold))
-        val visibleModules = modules.filter { it.title.contains(moduleQuery.trim(), ignoreCase = true) || it.subtitle.contains(moduleQuery.trim(), ignoreCase = true) }
+        val displayedModules = modules.map { module ->
+            when (module.title) {
+                "ورم جيبتي" -> module.copy(state = if (WormAiClient.isConfigured(context)) "إعداد محفوظ" else "يحتاج إعداد")
+                "مساعد رَنيماترونيكس" -> module.copy(
+                    state = if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) "الميكروفون مفعّل" else "يحتاج إذن الميكروفون"
+                )
+                else -> module
+            }
+        }
+        val visibleModules = displayedModules.filter { it.title.contains(moduleQuery.trim(), ignoreCase = true) || it.subtitle.contains(moduleQuery.trim(), ignoreCase = true) }
         if (visibleModules.isEmpty()) Text("ما لقيت وحدة بهذا الاسم. جرّب كلمة ثانية.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
         visibleModules.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -638,7 +647,7 @@ private fun PermissionScreen(permissionVersion: Int, onBack: () -> Unit) {
                 OutlinedButton(onClick = { openNotificationSettings(context) }, modifier = Modifier.fillMaxWidth()) { Text("فتح إعدادات الإشعارات") }
             }
         }
-        Text("التخزين المحلي مشفّر باستخدام Android Keystore. لا يوجد خادم خارجي متصل في هذا الإصدار.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+        Text("إعدادات اتصال WORM GPT وكلمة مرور الخادم تُحفظ محلياً بشكل مشفّر عبر Android Keystore. لا يُفتح الميكروفون إلا بعد منح الإذن واستدعاء المساعد.", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
     }
 }
 

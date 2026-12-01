@@ -44,11 +44,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import com.google.android.gms.tasks.Task
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import java.security.MessageDigest
 
 private val WormViolet = Color(0xFFB56CFF)
 private val WormGold = Color(0xFFE4BE70)
@@ -74,6 +77,7 @@ fun WormChatScreen(onBack: () -> Unit) {
     val database = remember { NoetraxDatabase() }
     var conversationId by remember { mutableStateOf<String?>(null) }
     var historyStatus by remember { mutableStateOf("سجل المحادثة السحابي جاهز") }
+    var artifactStorageStatus by remember { mutableStateOf("الملفات لا تُحفظ سحابياً إلا عند اختيارك ذلك") }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selectedFile = uri
@@ -178,6 +182,35 @@ fun WormChatScreen(onBack: () -> Unit) {
                         val uri = selectedFile ?: return@Button
                         scope.launch {
                             busy = true
+                            artifactStorageStatus = "جارٍ حفظ نسخة خاصة…"
+                            try {
+                                val (sizeBytes, sha256) = withContext(Dispatchers.IO) {
+                                    wormFingerprint(context, uri)
+                                }
+                                val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                                val record = NoetraxArtifactStorage().upload(
+                                    uri = uri,
+                                    displayName = selectedName.ifBlank { "artifact.bin" },
+                                    mimeType = mimeType,
+                                    sizeBytes = sizeBytes,
+                                    sha256 = sha256
+                                ).awaitResult()
+                                artifactStorageStatus = "حُفظ الملف بشكل خاص في Firebase Storage وربطت بياناته بقاعدة Firestore • ${record.id}"
+                            } catch (error: Exception) {
+                                artifactStorageStatus = error.message ?: "تعذر حفظ الملف"
+                            }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy && selectedFile != null
+                ) { Text("حفظ نسخة خاصة في قاعدة البيانات") }
+                Text(artifactStorageStatus, color = WormMuted, fontSize = 10.sp, lineHeight = 16.sp)
+                Button(
+                    onClick = {
+                        val uri = selectedFile ?: return@Button
+                        scope.launch {
+                            busy = true
                             try {
                                 val result = WormAiClient.analyzeFile(context, uri, filePrompt)
                                 response = result.answer
@@ -222,6 +255,28 @@ fun WormChatScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(20.dp))
     }
+}
+
+private fun wormFingerprint(context: android.content.Context, uri: Uri): Pair<Long, String> {
+    val digest = MessageDigest.getInstance("SHA-256")
+    var totalBytes = 0L
+    val input = context.contentResolver.openInputStream(uri)
+        ?: throw IllegalStateException("تعذر فتح الملف المحدد")
+    input.use { stream ->
+        val buffer = ByteArray(8192)
+        while (true) {
+            val read = stream.read(buffer)
+            if (read < 0) break
+            totalBytes += read
+            require(totalBytes <= 20L * 1024L * 1024L) { "حجم الملف يتجاوز الحد المسموح 20 MB" }
+            digest.update(buffer, 0, read)
+        }
+    }
+    require(totalBytes > 0L) { "الملف فارغ" }
+    val hash = digest.digest().joinToString("") { byte ->
+        (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+    }
+    return totalBytes to hash
 }
 
 private fun wormDisplayName(context: android.content.Context, uri: Uri): String? = try {

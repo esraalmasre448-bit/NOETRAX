@@ -1,117 +1,91 @@
-# RANEEMATRONIX — Firestore data model (draft)
+# RANEEMATRONIX — Central Firebase data model
 
-Status: owner-only Firestore rules and emulator tests have been added on the `feature/firestore-owner-only` branch; **not deployed to Firebase**. Firebase Authentication remains the identity provider. The project is configured for a single owner UID only. Do not treat this owner-only design as a multi-user production design.
+Status: implementation baseline for the single-owner Android application. The client uses Firebase Authentication for identity, Cloud Firestore for structured records, and Firebase Storage for private binary artifacts. The rules in this branch are testable source files; they are **not deployed** to Firebase.
 
-## Principles
-- Every user-owned document lives below `users/{uid}`; derive `uid` from the authenticated session, never from user input.
-- Keep secrets, passwords, API keys, signing material, recovery phrases, and raw credentials out of Firestore.
-- Store timestamps as Firestore Timestamp, IDs as document IDs, and large artifacts in a separately secured object store (not document fields).
-- Keep notification payload collection opt-in and minimal. The current notification listener stores encrypted events on-device only; this schema does not silently upload them.
-- Use append-only audit/event records. Never store private message bodies or vault contents in audit logs.
-- Firestore is a data store, not an execution engine. Long-running AI/build jobs require a trusted backend/worker and server-side authorization.
+## One database, one Firebase project
 
-## Collections
+Project: `noetrax`
+
+- **Cloud Firestore** stores profiles, task and project records, agent metadata, approvals, conversations, artifact metadata, integration settings, and append-only event records.
+- **Firebase Storage** stores file bytes such as user-selected documents, images, videos, source archives, and APK artifacts.
+- Both services are in the same Firebase project and are protected by owner-only rules.
+- Firestore is not a file bucket and is not an execution engine. AI inference, device automation, builds, and long-running jobs require trusted backend services.
+
+## Security principles
+
+- Every client-owned record lives below `users/{uid}`; the UID is read from the authenticated Firebase session, never supplied by a screen or request.
+- The current product is single-owner. Rules bind access to the configured owner UID and deny other accounts.
+- Passwords, API keys, OAuth tokens, signing keys, recovery phrases, raw vault keys, and private key material must never be stored in Firestore or Storage metadata.
+- Audit and message event records are append-only from the client.
+- Binary files are private in Storage. Firestore stores only metadata and an opaque storage path; public download URLs are not persisted.
+- Notification sync remains off unless the owner explicitly enables it and a retention/deletion policy is implemented.
+
+## Implemented Firestore paths
 
 ### `users/{uid}`
 Owner profile and non-secret preferences.
-- `displayName`: string
-- `createdAt`, `updatedAt`: Timestamp
-- `locale`: string
-- `preferences`: map of non-sensitive UI preferences
+- `displayName`, `locale`, `preferences`
+- `createdAt`, `updatedAt`
 
 ### `users/{uid}/tasks/{taskId}`
-Orchestrator task envelope.
-- `title`, `objective`: string
-- `agentId`, `agentVersion`: string
+Task envelope and lifecycle.
+- `title`, `objective`, `agentId`, `agentVersion`
 - `status`: DRAFT | VALIDATING | AWAITING_APPROVAL | QUEUED | RUNNING | VERIFYING | SUCCEEDED | FAILED | CANCELLED
-- `scope`: map; explicit targets and permitted operations
-- `inputRefs`: array of references, never raw credentials
-- `idempotencyKey`: string
-- `createdAt`, `updatedAt`, `startedAt`, `finishedAt`: Timestamp (optional where not applicable)
-- `summary`: string (optional)
-- `errorCode`: string (optional)
-- `verification`: map of test/evidence summaries (optional)
-- `resourceUsage`: map (optional)
+- `scope`, `inputRefs`, `idempotencyKey`
+- `createdAt`, `updatedAt`, optional `startedAt`, `finishedAt`, `summary`, `errorCode`
 
-Subcollection `users/{uid}/tasks/{taskId}/events/{eventId}`:
-- `type`, `message`: string
-- `fromStatus`, `toStatus`: string (optional)
-- `createdAt`: Timestamp
-- `traceId`: string
-
-### `users/{uid}/agents/{agentId}`
-Versioned agent registry metadata only.
-- `name`, `version`: string
-- `capabilities`: array of strings
-- `policyClass`: read_only | workspace_write | external_side_effect
-- `enabled`: boolean
-- `updatedAt`: Timestamp
-Do not put executable code or provider secrets here.
-
-### `users/{uid}/approvals/{approvalId}`
-Explicit approval records.
-- `taskId`, `actionSummary`, `targetSummary`: string
-- `status`: PENDING | APPROVED | REJECTED | EXPIRED
-- `createdAt`, `expiresAt`, `decidedAt`: Timestamp
-- `decisionByUid`: string
-
-### `users/{uid}/integrations/{integrationId}`
-Connection metadata and user consent only.
-- `provider`, `displayName`: string
-- `enabled`: boolean
-- `scopes`: array of strings
-- `consentedAt`, `updatedAt`: Timestamp
-OAuth refresh tokens and API keys must live in a trusted secret manager/backend, never in this document.
-
-### `users/{uid}/auditEvents/{eventId}`
-Append-only security and administrative trail.
-- `eventType`, `actorUid`, `targetType`, `targetId`: string
-- `createdAt`: Timestamp
-- `result`: SUCCESS | DENIED | FAILED
-- `details`: allowlisted non-secret map
-
-### `users/{uid}/notificationEvents/{eventId}`
-Optional cloud sync only after explicit user opt-in and privacy review.
-- `sourcePackage`, `title`, `body`: string (minimize/omit body by default)
-- `receivedAt`: Timestamp
-- `syncConsentVersion`: string
-Current release remains local-only; do not write this collection from the notification listener yet.
-
-
-### `users/{uid}/conversations/{conversationId}`
-WORM GPT conversation metadata.
-- `title`, `lastMessagePreview`: string
-- `createdAt`, `updatedAt`: Timestamp
-
-Subcollection `users/{uid}/conversations/{conversationId}/messages/{messageId}`:
-- `role`: user | assistant | system | agent
-- `text`: string
-- `attachmentRefs`: array of secured artifact references
-- `createdAt`: Timestamp
-
-### `users/{uid}/artifacts/{artifactId}`
-Metadata only for objects stored in a separately secured object store.
-- `name`, `mimeType`, `sha256`: string
-- `sizeBytes`: integer
-- `storagePath`: optional opaque object-store path
-- `createdAt`: Timestamp
-Do not store raw binary files in Firestore documents.
+Subcollection `events/{eventId}` records creation and status transitions. Task creation plus its first event, and status changes plus their event, are atomic Firestore operations.
 
 ### `users/{uid}/projects/{projectId}`
-DEV STUDIO / APP LAB project metadata.
-- `name`, `platform`, `status`: string
-- `createdAt`, `updatedAt`: Timestamp
-- `artifactRefs`: array of secured object references
-Project source files and APKs belong in a secured artifact store, not Firestore documents.
+- `name`, `platform`, `status`, `artifactRefs`
+- `createdAt`, `updatedAt`
 
-## Not implemented by this schema
-Model inference, agent execution, remote device access, cyber scanning, build workers, vault encryption/key recovery, billing, and multi-user tenancy are not implemented merely by creating these collections. The Android client now has an initial Firestore repository and WORM conversation persistence, plus a workspace UI for basic task/project CRUD; this does not implement the execution engines. Each needs its own backend contract, threat model, and tests.
+### `users/{uid}/agents/{agentId}`
+Registry metadata only: `name`, `version`, `capabilities`, `policyClass`, `enabled`, `updatedAt`.
+
+### `users/{uid}/approvals/{approvalId}`
+- `taskId`, `actionSummary`, `targetSummary`
+- `status`: PENDING | APPROVED | REJECTED | EXPIRED
+- `createdAt`, optional `expiresAt`, `decidedAt`, `decisionByUid`
+
+### `users/{uid}/conversations/{conversationId}/messages/{messageId}`
+Conversation metadata: `title`, `lastMessagePreview`, `createdAt`, `updatedAt`.
+Message fields: `role`, `text`, `attachmentRefs`, `createdAt`.
+
+### `users/{uid}/artifacts/{artifactId}`
+Metadata only: `name`, `mimeType`, `sizeBytes`, `sha256`, `storagePath`, `createdAt`.
+The Android artifact repository uploads files up to 20 MB to the matching private Storage path and resolves download URLs only when requested.
+
+### `users/{uid}/integrations/{integrationId}`
+Connection metadata and consent only: `provider`, `displayName`, `enabled`, `scopes`, `updatedAt`. Provider credentials remain in a trusted secret manager/backend.
+
+### `users/{uid}/auditEvents/{eventId}`
+Append-only audit records: `eventType`, `actorUid`, `targetType`, `targetId`, `createdAt`, `result`, `details`. Never include private message bodies or secrets.
+
+### `users/{uid}/notificationEvents/{eventId}`
+Optional cloud sync only after explicit consent: `sourcePackage`, `title`, optional `body`, `receivedAt`, `syncConsentVersion`. The current notification listener remains local-first.
+
+## Private Firebase Storage layout
+
+`users/{uid}/artifacts/{artifactId}/{fileName}`
+
+- Owner-only reads and new uploads.
+- Maximum object size: 20 MB.
+- The owner may upload, replace, read, and delete their own artifacts. The Android repository removes the Storage object and its Firestore metadata together when the delete operation is requested.
+- The app generates a new UUID path for each upload.
+- No public download links are stored in Firestore.
+- Upload metadata includes MIME type and SHA-256; the Firestore metadata document is created only after the upload succeeds.
+
+## Planned modules — not yet connected to this schema
+
+The Android assistant now supports speech recognition and spoken WORM GPT replies after the owner explicitly invokes it and grants microphone permission; voice user/assistant turns are saved in the normal conversation messages when Firestore is available. It does not listen for a background wake word or execute device actions. The following domains still need their own repository methods, screens, backend contracts, and security tests before they can be called operational: device sessions, persisted voice command history, lab runs, build jobs, workspace source files, remote device actions, vault key management, billing, and external AI/provider orchestration. Do not write these into arbitrary collections; add explicit schema and rules for each module when implemented.
 
 ## Deployment checklist
-1. Firebase project ID and owner UID have been supplied for the intended project; confirm the Firebase Authentication account is still active.
-2. Run `npm install` then `npm run test:rules`; the emulator tests must pass before publishing.
-3. Create the Firestore database in the Firebase Console if it does not already exist, choosing the intended region before production data is written.
-4. Publish `firestore.rules` to project `noetrax` only after the emulator workflow passes and a Firebase deployment credential is configured.
-5. Enable App Check after valid client attestation is configured.
-6. Add indexes only when a real query requires them.
-7. Keep notification cloud sync disabled until explicit opt-in UI and retention/deletion flows exist.
+
+1. Confirm the Firestore database and default Storage bucket exist in Firebase project `noetrax`.
+2. Run `npm install` and `npm run test:rules`; both Firestore and Storage emulator tests must pass.
+3. Review the configured owner UID and ensure the corresponding Firebase Authentication account is active.
+4. Publish Firestore rules and Storage rules only after tests pass.
+5. Enable App Check only after valid Android attestation is configured and verified.
+6. Configure retention, export/backup, and recovery procedures before storing irreplaceable files.
+7. Do not treat successful Android CI as proof that Firebase rules have been deployed or that every application module is complete.
