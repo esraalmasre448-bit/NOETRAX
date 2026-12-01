@@ -332,18 +332,25 @@ class NoetraxDatabase(
         errorCode: String? = null,
         outputRefs: List<String>? = null
     ): Task<Void> {
-        require(status in setOf("AWAITING_APPROVAL", "QUEUED", "RUNNING", "VERIFYING", "SUCCEEDED", "FAILED", "CANCELLED"))
+        require(TaskStateMachine.isKnown(status)) { "حالة تنفيذ مساحة العمل غير صالحة" }
         val ref = collection("workspaces").document(workspaceId).collection("runs").document(runId)
-        val updates = mutableMapOf<String, Any>(
-            "status" to status,
-            "updatedAt" to FieldValue.serverTimestamp()
-        )
-        if (summary != null) updates["summary"] = summary.take(8000)
-        if (errorCode != null) updates["errorCode"] = errorCode.take(120)
-        if (outputRefs != null) updates["outputRefs"] = outputRefs
-        if (status == "RUNNING") updates["startedAt"] = FieldValue.serverTimestamp()
-        if (status in setOf("SUCCEEDED", "FAILED", "CANCELLED")) updates["finishedAt"] = FieldValue.serverTimestamp()
-        return ref.update(updates)
+        return db.runTransaction { transaction ->
+            val snapshot = transaction.get(ref)
+            check(snapshot.exists()) { "سجل التنفيذ غير موجود" }
+            val previousStatus = requireNotNull(snapshot.getString("status")) { "سجل التنفيذ بلا حالة محفوظة" }
+            TaskStateMachine.requireTransition(previousStatus, status)
+            val updates = mutableMapOf<String, Any>(
+                "status" to status,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (summary != null) updates["summary"] = summary.take(8000)
+            if (errorCode != null) updates["errorCode"] = errorCode.take(120)
+            if (outputRefs != null) updates["outputRefs"] = outputRefs
+            if (status == "RUNNING") updates["startedAt"] = FieldValue.serverTimestamp()
+            if (status in setOf("SUCCEEDED", "FAILED", "CANCELLED")) updates["finishedAt"] = FieldValue.serverTimestamp()
+            transaction.update(ref, updates)
+            null
+        }
     }
 
     fun saveWorkspaceAsset(
