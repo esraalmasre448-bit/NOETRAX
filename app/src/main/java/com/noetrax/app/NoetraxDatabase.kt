@@ -83,7 +83,8 @@ class NoetraxDatabase(
         return db.runTransaction { transaction ->
             val snapshot = transaction.get(taskRef)
             check(snapshot.exists()) { "المهمة غير موجودة" }
-            val previousStatus = snapshot.getString("status")
+            val previousStatus = requireNotNull(snapshot.getString("status")) { "المهمة بلا حالة محفوظة" }
+            TaskStateMachine.requireTransition(previousStatus, status)
             val update = mutableMapOf<String, Any>(
                 "status" to status,
                 "updatedAt" to FieldValue.serverTimestamp()
@@ -152,29 +153,79 @@ class NoetraxDatabase(
     }
 
     fun createApproval(taskId: String, actionSummary: String, targetSummary: String, expiresAt: Any? = null): Task<DocumentReference> {
-        val ref = collection("approvals").document()
+        val taskRef = collection("tasks").document(taskId)
+        val approvalRef = collection("approvals").document()
         val data = mutableMapOf<String, Any>(
             "taskId" to taskId,
-            "actionSummary" to actionSummary,
-            "targetSummary" to targetSummary,
+            "actionSummary" to actionSummary.take(500),
+            "targetSummary" to targetSummary.take(500),
             "status" to "PENDING",
             "createdAt" to FieldValue.serverTimestamp()
         )
         if (expiresAt != null) data["expiresAt"] = expiresAt
-        return ref.set(data).continueWith { task ->
-            if (!task.isSuccessful) throw task.exception ?: IllegalStateException("تعذر حفظ طلب الموافقة")
-            ref
+        return db.runTransaction { transaction ->
+            val task = transaction.get(taskRef)
+            check(task.exists()) { "المهمة المرتبطة بطلب الموافقة غير موجودة" }
+            check(task.getString("status") == "AWAITING_APPROVAL") {
+                "لا يمكن إنشاء طلب موافقة لمهمة ليست بانتظار الموافقة"
+            }
+            transaction.set(approvalRef, data)
+            approvalRef
         }
     }
 
-    fun decideApproval(approvalId: String, approved: Boolean): Task<Void> =
-        collection("approvals").document(approvalId).update(
-            mapOf(
-                "status" to if (approved) "APPROVED" else "REJECTED",
-                "decidedAt" to FieldValue.serverTimestamp(),
-                "decisionByUid" to uid
+    fun decideApproval(approvalId: String, approved: Boolean): Task<Void> {
+        val approvalRef = collection("approvals").document(approvalId)
+        return db.runTransaction { transaction ->
+            val approval = transaction.get(approvalRef)
+            check(approval.exists()) { "طلب الموافقة غير موجود" }
+            check(approval.getString("status") == "PENDING") { "تمت معالجة طلب الموافقة مسبقاً" }
+
+            val taskId = requireNotNull(approval.getString("taskId")) { "طلب الموافقة غير مرتبط بمهمة" }
+            val taskRef = collection("tasks").document(taskId)
+            val task = transaction.get(taskRef)
+            check(task.exists()) { "المهمة المرتبطة بطلب الموافقة غير موجودة" }
+            val previousStatus = requireNotNull(task.getString("status")) { "المهمة بلا حالة محفوظة" }
+            check(previousStatus == "AWAITING_APPROVAL") { "المهمة لم تعد بانتظار الموافقة" }
+
+            val expiresAt = approval.getTimestamp("expiresAt")
+            val expired = expiresAt != null && expiresAt <= com.google.firebase.Timestamp.now()
+            val outcome = TaskStateMachine.resolveApproval(approved, expired)
+            TaskStateMachine.requireTransition(previousStatus, outcome.taskStatus)
+
+            val eventRef = taskRef.collection("events").document()
+            transaction.update(
+                approvalRef,
+                mapOf(
+                    "status" to outcome.approvalStatus,
+                    "decidedAt" to FieldValue.serverTimestamp(),
+                    "decisionByUid" to uid
+                )
             )
-        )
+            val taskUpdates = mutableMapOf<String, Any>(
+                "status" to outcome.taskStatus,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (outcome.taskStatus == "CANCELLED") taskUpdates["finishedAt"] = FieldValue.serverTimestamp()
+            transaction.update(taskRef, taskUpdates)
+            transaction.set(
+                eventRef,
+                mapOf(
+                    "type" to "APPROVAL_DECIDED",
+                    "message" to when (outcome.approvalStatus) {
+                        "EXPIRED" -> "انتهت مهلة الموافقة؛ أُلغيت المهمة"
+                        "APPROVED" -> "تمت الموافقة وأُضيفت المهمة إلى قائمة الانتظار"
+                        else -> "رُفض الطلب وأُلغيت المهمة"
+                    },
+                    "fromStatus" to previousStatus,
+                    "toStatus" to outcome.taskStatus,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "traceId" to taskId
+                )
+            )
+            null
+        }
+    }
 
     fun createConversation(title: String = "محادثة جديدة"): Task<DocumentReference> {
         val ref = collection("conversations").document()
@@ -331,18 +382,25 @@ class NoetraxDatabase(
         errorCode: String? = null,
         outputRefs: List<String>? = null
     ): Task<Void> {
-        require(status in setOf("AWAITING_APPROVAL", "QUEUED", "RUNNING", "VERIFYING", "SUCCEEDED", "FAILED", "CANCELLED"))
+        require(TaskStateMachine.isKnown(status)) { "حالة تنفيذ مساحة العمل غير صالحة" }
         val ref = collection("workspaces").document(workspaceId).collection("runs").document(runId)
-        val updates = mutableMapOf<String, Any>(
-            "status" to status,
-            "updatedAt" to FieldValue.serverTimestamp()
-        )
-        if (summary != null) updates["summary"] = summary.take(8000)
-        if (errorCode != null) updates["errorCode"] = errorCode.take(120)
-        if (outputRefs != null) updates["outputRefs"] = outputRefs
-        if (status == "RUNNING") updates["startedAt"] = FieldValue.serverTimestamp()
-        if (status in setOf("SUCCEEDED", "FAILED", "CANCELLED")) updates["finishedAt"] = FieldValue.serverTimestamp()
-        return ref.update(updates)
+        return db.runTransaction { transaction ->
+            val snapshot = transaction.get(ref)
+            check(snapshot.exists()) { "سجل التنفيذ غير موجود" }
+            val previousStatus = requireNotNull(snapshot.getString("status")) { "سجل التنفيذ بلا حالة محفوظة" }
+            TaskStateMachine.requireTransition(previousStatus, status)
+            val updates = mutableMapOf<String, Any>(
+                "status" to status,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (summary != null) updates["summary"] = summary.take(8000)
+            if (errorCode != null) updates["errorCode"] = errorCode.take(120)
+            if (outputRefs != null) updates["outputRefs"] = outputRefs
+            if (status == "RUNNING") updates["startedAt"] = FieldValue.serverTimestamp()
+            if (status in setOf("SUCCEEDED", "FAILED", "CANCELLED")) updates["finishedAt"] = FieldValue.serverTimestamp()
+            transaction.update(ref, updates)
+            null
+        }
     }
 
     fun saveWorkspaceAsset(

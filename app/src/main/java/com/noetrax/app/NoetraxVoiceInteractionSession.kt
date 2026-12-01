@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.MediaStore
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -30,13 +32,15 @@ import java.util.Locale
 /**
  * Voice surface shown only after the owner explicitly invokes the Android assistant.
  * The microphone is never kept open in the background. Voice requests are sent to
- * the configured WORM GPT Worker; no device actions are executed by this session.
+ * the configured WORM GPT Worker. A tiny foreground-action allowlist requires a tap confirmation.
  */
 class NoetraxVoiceInteractionSession(private val appContext: Context) :
     VoiceInteractionSession(appContext) {
 
     private val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var statusView: TextView? = null
+    private var actionButton: Button? = null
+    private var pendingAction: VoiceDeviceAction? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var pendingStart = false
@@ -69,12 +73,17 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
             setPadding(0, 28, 0, 28)
         }
         statusView = status
+        val confirmActionButton = Button(appContext).apply {
+            visibility = View.GONE
+            setOnClickListener { performPendingAction() }
+        }
+        actionButton = confirmActionButton
         val listenButton = Button(appContext).apply {
             text = "إعادة الاستماع"
             setOnClickListener { startListening() }
         }
         val note = TextView(appContext).apply {
-            text = "الاستماع يبدأ عند استدعاء المساعد أو ضغط الزر فقط. لا أنفّذ أوامر على الهاتف في هذا الإصدار."
+            text = "أوامر فتح التطبيقات والإعدادات تحتاج ضغط تأكيد منك. لا أنفّذ حذفاً أو إرسالاً أو تغييرات حساسة تلقائياً."
             setTextColor(Color.LTGRAY)
             textSize = 12f
             gravity = Gravity.CENTER
@@ -82,6 +91,7 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
         }
         layout.addView(title)
         layout.addView(status)
+        layout.addView(confirmActionButton)
         layout.addView(listenButton)
         layout.addView(note)
 
@@ -99,8 +109,39 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
 
     override fun onHide() {
         speechRecognizer?.cancel()
+        pendingAction = null
+        actionButton?.visibility = View.GONE
         super.onHide()
     }
+
+    private fun performPendingAction() {
+        val action = pendingAction ?: return
+        val status = statusView ?: return
+        val intent = when (action.id) {
+            "OPEN_SETTINGS" -> Intent(Settings.ACTION_SETTINGS)
+            "OPEN_CAMERA" -> Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+            "OPEN_WHATSAPP" -> appLaunchIntent("com.whatsapp")
+            "OPEN_WHATSAPP_BUSINESS" -> appLaunchIntent("com.whatsapp.w4b")
+            "OPEN_SEHATI" -> appLaunchIntent("com.sehati.app")
+            else -> null
+        }
+        pendingAction = null
+        actionButton?.visibility = View.GONE
+        if (intent == null) {
+            status.text = "التطبيق المطلوب غير مثبت أو لا يوفر شاشة تشغيل."
+            return
+        }
+        try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(intent)
+            status.text = "تم فتح ${action.label}."
+        } catch (error: Exception) {
+            status.text = "تعذّر ${action.label}: ${error.message ?: "رفض Android فتحه"}"
+        }
+    }
+
+    private fun appLaunchIntent(packageName: String): Intent? =
+        appContext.packageManager.getLaunchIntentForPackage(packageName)
 
     private fun startListening() {
         val status = statusView ?: return
@@ -154,6 +195,18 @@ class NoetraxVoiceInteractionSession(private val appContext: Context) :
                                 statusView?.text = "ما وصلني كلام واضح. جرّب مرة ثانية."
                                 return
                             }
+                            val deviceAction = VoiceDeviceAction.parse(spoken)
+                            if (deviceAction != null) {
+                                pendingAction = deviceAction
+                                actionButton?.apply {
+                                    text = "تأكيد ${deviceAction.label}"
+                                    visibility = View.VISIBLE
+                                }
+                                statusView?.text = "طلبتَ: ${deviceAction.label}\nلن يحدث شيء قبل ضغط زر التأكيد."
+                                return
+                            }
+                            pendingAction = null
+                            actionButton?.visibility = View.GONE
                             statusView?.text = "أنت: $spoken\nعم اسأل ورم جيبتي…"
                             sessionScope.launch {
                                 val database = NoetraxDatabase()

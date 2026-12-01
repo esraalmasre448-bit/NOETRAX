@@ -73,6 +73,7 @@ fun WormChatScreen(onBack: () -> Unit) {
     var fileHash by remember { mutableStateOf("") }
     var selectedFile by remember { mutableStateOf<Uri?>(null) }
     var selectedName by remember { mutableStateOf("") }
+    var apkReport by remember { mutableStateOf("") }
     var filePrompt by remember { mutableStateOf("افحص الملف واشرح محتواه ومخاطره وما يمكن فعله به.") }
     val database = remember { NoetraxDatabase() }
     var conversationId by remember { mutableStateOf<String?>(null) }
@@ -80,6 +81,8 @@ fun WormChatScreen(onBack: () -> Unit) {
     var artifactStorageStatus by remember { mutableStateOf("الملفات لا تُحفظ سحابياً إلا عند اختيارك ذلك") }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        // Never show a previous APK's report after the user selects a different file.
+        apkReport = ""
         selectedFile = uri
         selectedName = uri?.let { wormDisplayName(context, it) }.orEmpty()
     }
@@ -229,10 +232,29 @@ fun WormChatScreen(onBack: () -> Unit) {
                 ) { Text("إرسال الملف للتحليل") }
                 if (selectedName.endsWith(".apk", ignoreCase = true)) {
                     ListItem(
-                        headlineContent = { Text("ملف APK: تحليل أعمق غير مفعّل بعد", color = WormGold) },
-                        supportingContent = { Text("سيُحسب SHA-256 فقط. لن يُشغّل التطبيق أو يُفكّك حتى يتوفر مختبر معزول.", color = WormMuted) },
+                        headlineContent = { Text("تحليل APK ساكن محلي", color = WormGold) },
+                        supportingContent = { Text("قراءة Manifest والأذونات والأنشطة والخدمات والمستقبلات والمزوّدات دون تثبيت APK أو تشغيله.", color = WormMuted) },
                         leadingContent = { Icon(Icons.Default.Warning, contentDescription = null, tint = WormGold) }
                     )
+                    Button(
+                        onClick = {
+                            val uri = selectedFile ?: return@Button
+                            scope.launch {
+                                busy = true
+                                apkReport = try {
+                                    withContext(Dispatchers.IO) { ApkStaticAnalyzer.inspect(context, uri) }
+                                } catch (error: Exception) {
+                                    "فشل التحليل الساكن: ${error.message ?: "خطأ غير معروف"}"
+                                }
+                                busy = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy && selectedFile != null
+                    ) { Text("فحص Manifest والأذونات محلياً") }
+                    if (apkReport.isNotBlank()) {
+                        Text(apkReport, color = Color.White, fontSize = 10.sp, lineHeight = 16.sp)
+                    }
                 }
             }
         }
