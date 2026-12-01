@@ -44,7 +44,16 @@ service cloud.firestore {
           && request.resource.data.title is string
           && request.resource.data.objective is string
           && request.resource.data.agentId is string
-          && request.resource.data.idempotencyKey == taskId;
+          && request.resource.data.idempotencyKey == taskId
+          && (
+            request.resource.data.status == "QUEUED"
+            || (
+              request.resource.data.status == "AWAITING_APPROVAL"
+              && existsAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(taskId))
+              && getAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(taskId)).data.taskId == taskId
+              && getAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(taskId)).data.status == "PENDING"
+            )
+          );
         allow update: if isOwner(uid)
           && onlyFields(request.resource.data, [
             "title", "objective", "agentId", "agentVersion", "status", "scope",
@@ -57,6 +66,16 @@ service cloud.firestore {
           && (
             (request.resource.data.status == resource.data.status)
             || validTaskTransition(resource.data.status, request.resource.data.status)
+          )
+          && (
+            resource.data.status != "AWAITING_APPROVAL"
+            || request.resource.data.status == resource.data.status
+            || (
+              (request.resource.data.status == "QUEUED"
+                && getAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(taskId)).data.status == "APPROVED")
+              || (request.resource.data.status == "CANCELLED"
+                && getAfter(/databases/$(database)/documents/users/$(uid)/approvals/$(taskId)).data.status in ["REJECTED", "EXPIRED"])
+            )
           );
         allow delete: if false;
 
@@ -106,6 +125,7 @@ service cloud.firestore {
             (
               request.resource.data.keys().hasAll(["taskId"])
               && request.resource.data.taskId is string
+              && request.resource.data.taskId == approvalId
               && !request.resource.data.keys().hasAny(["workspaceId", "runId"])
               && existsAfter(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId))
               && getAfter(/databases/$(database)/documents/users/$(uid)/tasks/$(request.resource.data.taskId)).data.status == "AWAITING_APPROVAL"
