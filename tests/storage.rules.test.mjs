@@ -75,3 +75,22 @@ test("uploads above 20 MB and paths outside artifacts are denied", async () => {
     { contentType: "application/octet-stream" }
   ));
 });
+
+test("malformed media types are rejected while common file media types are accepted", async () => {
+  const storage = env.authenticatedContext(OWNER_UID).storage();
+  await assertFails(uploadBytes(
+    ref(storage, `users/${OWNER_UID}/artifacts/bad/invalid.bin`),
+    new Uint8Array([1]),
+    { contentType: "not-a-media-type" }
+  ));
+  await assertSucceeds(uploadBytes(
+    ref(storage, `users/${OWNER_UID}/artifacts/image/image.png`),
+    new Uint8Array([1]),
+    { contentType: "image/png" }
+  ));
+  await assertSucceeds(uploadBytes(
+    ref(storage, `users/${OWNER_UID}/artifacts/archive/archive.bin`),
+    new Uint8Array([1]),
+    { contentType: "application/octet-stream" }
+  ));
+});
