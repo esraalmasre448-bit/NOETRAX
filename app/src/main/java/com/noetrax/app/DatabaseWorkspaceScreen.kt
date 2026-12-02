@@ -2,6 +2,8 @@ package com.noetrax.app
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -89,7 +91,7 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
                         }
                     } ?: error("تعذر قراءة الملف المحدد")
                     require(totalBytes > 0L) { "الملف فارغ" }
-                    val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                    val sha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
                     artifactStorage.upload(uri, displayName, mimeType, totalBytes, sha256)
                         .addOnSuccessListener {
                             uploadingArtifact = false
@@ -100,7 +102,7 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
                             status = "فشل رفع الملف: ${error.localizedMessage ?: "خطأ غير معروف"}"
                         }
                 } catch (error: Exception) {
-                    context.mainExecutor.execute {
+                    Handler(Looper.getMainLooper()).post {
                         uploadingArtifact = false
                         status = "تعذر تجهيز الملف: ${error.localizedMessage ?: "خطأ غير معروف"}"
                     }
