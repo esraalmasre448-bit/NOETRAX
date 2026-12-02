@@ -51,7 +51,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import com.google.android.gms.tasks.Task
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import java.security.MessageDigest
 
 private val WormViolet = Color(0xFFB56CFF)
 private val WormGold = Color(0xFFE4BE70)
@@ -70,11 +69,9 @@ fun WormChatScreen(onBack: () -> Unit) {
     var response by remember { mutableStateOf("أنا ورم جيبتي. لا تنتظر مني مجاملة؛ أعطني مهمة تستحق التنفيذ.") }
     var delegated by remember { mutableStateOf(emptyList<String>()) }
     var agentReports by remember { mutableStateOf(emptyList<WormAgentReport>()) }
-    var fileHash by remember { mutableStateOf("") }
     var selectedFile by remember { mutableStateOf<Uri?>(null) }
     var selectedName by remember { mutableStateOf("") }
     var apkReport by remember { mutableStateOf("") }
-    var filePrompt by remember { mutableStateOf("افحص الملف واشرح محتواه ومخاطره وما يمكن فعله به.") }
     val database = remember { NoetraxDatabase() }
     var conversationId by remember { mutableStateOf<String?>(null) }
     var historyStatus by remember { mutableStateOf("سجل المحادثة السحابي جاهز") }
@@ -100,7 +97,7 @@ fun WormChatScreen(onBack: () -> Unit) {
                 Text("😈 ورم جيبتي", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
                 Text("القائد الأعلى • يوزّع المهام على العقول المتخصصة ويراجع نتائجها", color = WormViolet, fontSize = 12.sp)
                 Text("شخصية جريئة، ناقدة، ومباشرة. لا يدّعي تنفيذ شيء قبل تأكيده.", color = WormMuted, fontSize = 11.sp)
-                Text("تنبيه خصوصية: رسائلك وملفاتك تُرسل إلى Google Gemini عبر الخادم. لا تستخدم المفتاح المجاني مع معلومات حساسة.", color = WormGold, fontSize = 10.sp, lineHeight = 16.sp)
+                Text("تنبيه خصوصية: رسائلك تُرسل إلى Google Gemini عبر الخادم. ملفات APK التي تختارها للفحص تُحلّل محلياً ولا تُرفع.", color = WormGold, fontSize = 10.sp, lineHeight = 16.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = WormPanel), shape = RoundedCornerShape(18.dp)) {
@@ -108,6 +105,76 @@ fun WormChatScreen(onBack: () -> Unit) {
                 Text("اتصال المحرك الخاص", color = WormGold, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Worker HTTPS URL") }, singleLine = true)
                 OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("كلمة مرور الخادم السرية") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                Button(
+                    onClick = {
+                        try {
+                            WormAiClient.saveSettings(context, endpoint, password)
+                            password = ""
+                            status = "تم حفظ الاتصال مشفّراً على الجهاز"
+                        } catch (error: Exception) { status = error.message ?: "تعذر حفظ الإعدادات" }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = endpoint.startsWith("https://") && password.length >= 32
+                ) { Text("حفظ الإعدادات") }
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            status = try { WormAiClient.testConnection(context) } catch (error: Exception) { error.message ?: "فشل الاتصال" }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy && endpoint.startsWith("https://")
+                ) { Text("اختبار الخادم") }
+                Text(status, color = if (status.contains("متصل") || status.contains("مشفّراً")) Color(0xFF59D6A2) else WormGold, fontSize = 11.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = WormPanel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("أوامر القائد", color = WormGold, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = message, onValueChange = { message = it },
+                    modifier = Modifier.fillMaxWidth(), label = { Text("اكتب المهمة أو الأمر") },
+                    placeholder = { Text("مثلاً: حلّل هذا المشروع ووزّع المهام على DEV وSECURITY...") },
+                    minLines = 3, maxLines = 6
+                )
+                Button(
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val promptText = message.trim()
+                                val conversation = conversationId ?: database.createConversation("محادثة ورم جيبتي").awaitResult().id.also { conversationId = it }
+                                database.addMessage(conversation, "user", promptText).awaitResult()
+                                val result = WormAiClient.ask(context, promptText)
+                                database.addMessage(conversation, "assistant", result.answer).awaitResult()
+                                historyStatus = "تم حفظ السؤال والرد في سجل المحادثة" 
+                                response = result.answer
+                                delegated = result.delegatedTo
+                                agentReports = result.agentReports
+                                fileHash = ""
+                                message = ""
+                            } catch (error: Exception) { response = error.message ?: "تعذر تنفيذ الطلب" }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy && message.isNotBlank() && WormAiClient.isConfigured(context)
+                ) {
+                    if (busy) CircularProgressIndicator(modifier = Modifier.height(18.dp), color = Color.White)
+                    else { Icon(Icons.Default.Send, contentDescription = null); Text("  أرسل الأمر إلى ورم جيبتي") }
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = WormPanel), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("فحص APK محلي", color = WormGold, fontWeight = FontWeight.Bold)
+                Text("اختر ملف APK من هاتفك لفحص Manifest والأذونات محلياً. لا يتم رفع الملف أو إرساله إلى أي خادم.", color = WormMuted, fontSize = 11.sp, lineHeight = 17.sp)
+                OutlinedButton(onClick = { filePicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+                    Icon(Icons.Default.AttachFile, contentDescription = null)
+                    Text(if (selectedName.isBlank()) "اختيار APK للفحص المحلي" else "APK: $selectedName")
+                }
                 if (selectedFile != null && selectedName.endsWith(".apk", ignoreCase = true)) {
                     ListItem(
                         headlineContent = { Text("تحليل APK ساكن محلي", color = WormGold) },
@@ -130,9 +197,7 @@ fun WormChatScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !busy && selectedFile != null
                     ) { Text("فحص Manifest والأذونات محلياً") }
-                    if (apkReport.isNotBlank()) {
-                        Text(apkReport, color = Color.White, fontSize = 10.sp, lineHeight = 16.sp)
-                    }
+                    if (apkReport.isNotBlank()) Text(apkReport, color = Color.White, fontSize = 10.sp, lineHeight = 16.sp)
                 }
             }
         }
@@ -140,7 +205,6 @@ fun WormChatScreen(onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("تقرير ورم جيبتي", color = WormViolet, fontWeight = FontWeight.Bold)
                 if (delegated.isNotEmpty()) Text("العقول المكلّفة: " + delegated.joinToString(" • "), color = WormGold, fontSize = 11.sp)
-                if (fileHash.isNotBlank()) Text("SHA-256: $fileHash", color = WormGold, fontSize = 10.sp, lineHeight = 16.sp)
                 Text(historyStatus, color = WormGold, fontSize = 10.sp)
                 Text(response, color = Color.White, fontSize = 13.sp, lineHeight = 21.sp)
                 agentReports.forEach { report ->
@@ -155,28 +219,6 @@ fun WormChatScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(20.dp))
     }
-}
-
-private fun wormFingerprint(context: android.content.Context, uri: Uri): Pair<Long, String> {
-    val digest = MessageDigest.getInstance("SHA-256")
-    var totalBytes = 0L
-    val input = context.contentResolver.openInputStream(uri)
-        ?: throw IllegalStateException("تعذر فتح الملف المحدد")
-    input.use { stream ->
-        val buffer = ByteArray(8192)
-        while (true) {
-            val read = stream.read(buffer)
-            if (read < 0) break
-            totalBytes += read
-            require(totalBytes <= 20L * 1024L * 1024L) { "حجم الملف يتجاوز الحد المسموح 20 MB" }
-            digest.update(buffer, 0, read)
-        }
-    }
-    require(totalBytes > 0L) { "الملف فارغ" }
-    val hash = digest.digest().joinToString("") { byte ->
-        (byte.toInt() and 0xff).toString(16).padStart(2, '0')
-    }
-    return totalBytes to hash
 }
 
 private fun wormDisplayName(context: android.content.Context, uri: Uri): String? = try {
