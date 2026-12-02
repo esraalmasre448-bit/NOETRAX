@@ -286,28 +286,6 @@ class NoetraxDatabase(
         }
     }
 
-    fun saveArtifactMetadata(
-        name: String,
-        mimeType: String,
-        sizeBytes: Long,
-        sha256: String,
-        storagePath: String?
-    ): Task<DocumentReference> {
-        require(name.isNotBlank()) { "اسم الملف مطلوب" }
-        require(mimeType.isNotBlank()) { "نوع الملف مطلوب" }
-        require(sizeBytes in 1..(20L * 1024L * 1024L)) { "حجم الملف غير صالح" }
-        require(sha256.matches(Regex("^[a-fA-F0-9]{64}$"))) { "بصمة SHA-256 غير صالحة" }
-        val data = mutableMapOf<String, Any>(
-            "name" to name,
-            "mimeType" to mimeType,
-            "sizeBytes" to sizeBytes,
-            "sha256" to sha256,
-            "createdAt" to FieldValue.serverTimestamp()
-        )
-        if (storagePath != null) data["storagePath"] = storagePath
-        return collection("artifacts").add(data)
-    }
-
     fun recordIntegration(provider: String, displayName: String, enabled: Boolean, scopes: List<String>): Task<Void> =
         collection("integrations").document(provider).set(
             mapOf(
@@ -450,28 +428,6 @@ class NoetraxDatabase(
         }
     }
 
-    fun saveWorkspaceAsset(
-        workspaceId: String,
-        name: String,
-        mimeType: String,
-        sizeBytes: Long,
-        sha256: String,
-        storagePath: String
-    ): Task<DocumentReference> {
-        require(name.isNotBlank() && mimeType.isNotBlank() && storagePath.isNotBlank())
-        require(sizeBytes in 1..(20L * 1024L * 1024L))
-        require(sha256.matches(Regex("^[a-fA-F0-9]{64}$")))
-        return collection("workspaces").document(workspaceId).collection("assets").add(mapOf(
-            "workspaceId" to workspaceId,
-            "name" to name,
-            "mimeType" to mimeType,
-            "sizeBytes" to sizeBytes,
-            "sha256" to sha256,
-            "storagePath" to storagePath,
-            "createdAt" to FieldValue.serverTimestamp()
-        ))
-    }
-
     /** Device registry contains non-secret metadata only; no remote-control capability is implied. */
     fun registerDevice(deviceId: String, deviceName: String, platform: String, appVersion: String): Task<Void> {
         require(deviceId.isNotBlank() && deviceName.isNotBlank())
@@ -555,11 +511,6 @@ class NoetraxDatabase(
 
     fun listenProjects(onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
         collection("projects").orderBy("updatedAt", Query.Direction.DESCENDING).addSnapshotListener { snapshot, error ->
-            if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
-        }
-
-    fun listenArtifacts(onChange: (List<DocumentSnapshot>) -> Unit, onError: (Exception) -> Unit): ListenerRegistration =
-        collection("artifacts").orderBy("createdAt", Query.Direction.DESCENDING).addSnapshotListener { snapshot, error ->
             if (error != null) onError(error) else onChange(snapshot?.documents.orEmpty())
         }
 
