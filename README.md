@@ -21,9 +21,9 @@ RANEEMATRONIX (رَنيماترونيكس) is a native Android application built
 - Local APK manifest/permission inspection. It does not execute APKs, reverse engineer DEX, or certify an APK as malware-free.
 - Local CSV analysis.
 - Encrypted local vault using AES-GCM with Android Keystore.
-- Owner-scoped Firestore workspace/task/project/artifact metadata and Firebase Storage upload for explicitly selected files.
+- Owner-scoped Firestore workspace/task/project metadata. Cloud file/image upload is intentionally disabled; local file selection is only used by explicitly invoked local analysis workflows.
 - Task-state and approval data models, Android voice interaction when explicitly invoked, and a narrow allowlist of confirmation-gated app/settings launch actions.
-- Unit tests and CI builds for the Android app and Worker; emulator tests for Firestore and Storage rules.
+- Unit tests and CI builds for the Android app and Worker; Firestore rules emulator tests.
 
 ## Explicit limitations — not production capabilities yet
 
@@ -33,7 +33,7 @@ RANEEMATRONIX (رَنيماترونيكس) is a native Android application built
 - Android voice interaction is explicitly invoked; there is no always-on wake-word listener. Device actions remain limited and require confirmation.
 - Notification-listener access only exposes notifications the owner has explicitly authorized Android to share; it is not an official WhatsApp messaging API.
 - Robotics, game execution, cloud orchestration, autonomous device control, full research pipelines, and other not-yet-built lab engines must not be presented as operational.
-- Firestore and Storage rules are tested in Firebase emulators; tests do not publish those rules to the production Firebase project. Production use requires the owner to publish the reviewed rules.
+- Firestore rules are tested in the Firebase emulator; tests do not publish rules to the production Firebase project. Cloud Storage is not configured or required.
 - A successful CI build or signed APK verifies packaging/signature, not that every feature works on a physical device or that third-party services are configured.
 
 ## Security principles
@@ -41,7 +41,7 @@ RANEEMATRONIX (رَنيماترونيكس) is a native Android application built
 - API keys and provider credentials stay in server-side secrets.
 - Sensitive actions require explicit owner authorization.
 - No hidden camera, microphone, account access, or data collection.
-- Uploaded files are processed only after explicit user selection; file analysis has a documented size limit.
+- No cloud file/image upload is provided. Local file analysis requires explicit selection and remains on-device unless a separate service is explicitly configured.
 - Never report a feature, build, model inference, or deployment as complete without corresponding evidence.
 
 ## Product direction
