@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,6 +61,7 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
     var projectPlatform by remember { mutableStateOf("Android") }
     var status by remember { mutableStateOf("يتم الاتصال بقاعدة البيانات…") }
     var uploadingArtifact by remember { mutableStateOf(false) }
+    var artifactToDelete by remember { mutableStateOf<DocumentSnapshot?>(null) }
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -244,8 +246,42 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
                     Text(item.getString("name").orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
                     Text(item.getString("mimeType").orEmpty() + " • " + ((item.getLong("sizeBytes") ?: 0L) / 1024L) + " KB", color = DataGold, fontSize = 11.sp)
                     Text("SHA-256: " + item.getString("sha256").orEmpty(), color = DataMuted, fontSize = 9.sp)
+                    OutlinedButton(
+                        onClick = { artifactToDelete = item },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("حذف الملف") }
                 }
             }
+        }
+        artifactToDelete?.let { selected ->
+            AlertDialog(
+                onDismissRequest = { artifactToDelete = null },
+                title = { Text("حذف الملف؟") },
+                text = { Text("سيُحذف الملف الخاص وبياناته من حسابك. لا يمكن التراجع عن ذلك.") },
+                confirmButton = {
+                    Button(onClick = {
+                        val storagePath = selected.getString("storagePath")
+                        if (storagePath.isNullOrBlank()) {
+                            status = "تعذر الحذف: مسار الملف غير موجود"
+                            artifactToDelete = null
+                        } else {
+                            status = "جارٍ حذف الملف…"
+                            artifactStorage.delete(selected.id, storagePath)
+                                .addOnSuccessListener {
+                                    status = "تم حذف الملف وبياناته"
+                                    artifactToDelete = null
+                                }
+                                .addOnFailureListener { error ->
+                                    status = "فشل حذف الملف: ${error.localizedMessage ?: "خطأ غير معروف"}"
+                                    artifactToDelete = null
+                                }
+                        }
+                    }) { Text("تأكيد الحذف") }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = { artifactToDelete = null }) { Text("إلغاء") }
+                }
+            )
         }
         Spacer(Modifier.height(18.dp))
     }
