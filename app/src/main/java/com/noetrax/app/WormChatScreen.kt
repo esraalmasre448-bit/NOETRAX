@@ -153,7 +153,6 @@ fun WormChatScreen(onBack: () -> Unit) {
                                 response = result.answer
                                 delegated = result.delegatedTo
                                 agentReports = result.agentReports
-                                fileHash = ""
                                 message = ""
                             } catch (error: Exception) { response = error.message ?: "تعذر تنفيذ الطلب" }
                             busy = false
