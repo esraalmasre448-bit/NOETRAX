@@ -51,7 +51,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import com.google.android.gms.tasks.Task
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import java.security.MessageDigest
 
 private val WormViolet = Color(0xFFB56CFF)
 private val WormGold = Color(0xFFE4BE70)
@@ -70,15 +69,12 @@ fun WormChatScreen(onBack: () -> Unit) {
     var response by remember { mutableStateOf("أنا ورم جيبتي. لا تنتظر مني مجاملة؛ أعطني مهمة تستحق التنفيذ.") }
     var delegated by remember { mutableStateOf(emptyList<String>()) }
     var agentReports by remember { mutableStateOf(emptyList<WormAgentReport>()) }
-    var fileHash by remember { mutableStateOf("") }
     var selectedFile by remember { mutableStateOf<Uri?>(null) }
     var selectedName by remember { mutableStateOf("") }
     var apkReport by remember { mutableStateOf("") }
-    var filePrompt by remember { mutableStateOf("افحص الملف واشرح محتواه ومخاطره وما يمكن فعله به.") }
     val database = remember { NoetraxDatabase() }
     var conversationId by remember { mutableStateOf<String?>(null) }
     var historyStatus by remember { mutableStateOf("سجل المحادثة السحابي جاهز") }
-    var artifactStorageStatus by remember { mutableStateOf("الملفات لا تُحفظ سحابياً إلا عند اختيارك ذلك") }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         // Never show a previous APK's report after the user selects a different file.
@@ -101,7 +97,7 @@ fun WormChatScreen(onBack: () -> Unit) {
                 Text("😈 ورم جيبتي", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
                 Text("القائد الأعلى • يوزّع المهام على العقول المتخصصة ويراجع نتائجها", color = WormViolet, fontSize = 12.sp)
                 Text("شخصية جريئة، ناقدة، ومباشرة. لا يدّعي تنفيذ شيء قبل تأكيده.", color = WormMuted, fontSize = 11.sp)
-                Text("تنبيه خصوصية: رسائلك وملفاتك تُرسل إلى Google Gemini عبر الخادم. لا تستخدم المفتاح المجاني مع معلومات حساسة.", color = WormGold, fontSize = 10.sp, lineHeight = 16.sp)
+                Text("تنبيه خصوصية: رسائلك تُرسل إلى Google Gemini عبر الخادم. ملفات APK التي تختارها للفحص تُحلّل محلياً ولا تُرفع.", color = WormGold, fontSize = 10.sp, lineHeight = 16.sp)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = WormPanel), shape = RoundedCornerShape(18.dp)) {
@@ -157,7 +153,6 @@ fun WormChatScreen(onBack: () -> Unit) {
                                 response = result.answer
                                 delegated = result.delegatedTo
                                 agentReports = result.agentReports
-                                fileHash = ""
                                 message = ""
                             } catch (error: Exception) { response = error.message ?: "تعذر تنفيذ الطلب" }
                             busy = false
@@ -173,64 +168,13 @@ fun WormChatScreen(onBack: () -> Unit) {
         }
         Card(colors = CardDefaults.cardColors(containerColor = WormPanel), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("مختبر الصور والملفات والفيديو", color = WormGold, fontWeight = FontWeight.Bold)
-                Text("اختر الملف بنفسك من منتقي Android (حتى 20 MB). سيُرسل إلى Google Gemini عبر الخادم لتحليله؛ لا ترسل كلمات مرور أو بيانات شديدة الحساسية. لا يتم الوصول إلى بقية ملفات الهاتف.", color = WormGold, fontSize = 11.sp, lineHeight = 18.sp)
-                OutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+                Text("فحص APK محلي", color = WormGold, fontWeight = FontWeight.Bold)
+                Text("اختر ملف APK من هاتفك لفحص Manifest والأذونات محلياً. لا يتم رفع الملف أو إرساله إلى أي خادم.", color = WormMuted, fontSize = 11.sp, lineHeight = 17.sp)
+                OutlinedButton(onClick = { filePicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
                     Icon(Icons.Default.AttachFile, contentDescription = null)
-                    Text(if (selectedName.isBlank()) "اختيار صورة / فيديو / ملف / APK" else "الملف: $selectedName")
+                    Text(if (selectedName.isBlank()) "اختيار APK للفحص المحلي" else "APK: $selectedName")
                 }
-                OutlinedTextField(value = filePrompt, onValueChange = { filePrompt = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ماذا تريد من ورم أن يفعل بالملف؟") }, minLines = 2)
-                Button(
-                    onClick = {
-                        val uri = selectedFile ?: return@Button
-                        scope.launch {
-                            busy = true
-                            artifactStorageStatus = "جارٍ حفظ نسخة خاصة…"
-                            try {
-                                val (sizeBytes, sha256) = withContext(Dispatchers.IO) {
-                                    wormFingerprint(context, uri)
-                                }
-                                val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                                val record = NoetraxArtifactStorage().upload(
-                                    uri = uri,
-                                    displayName = selectedName.ifBlank { "artifact.bin" },
-                                    mimeType = mimeType,
-                                    sizeBytes = sizeBytes,
-                                    sha256 = sha256
-                                ).awaitResult()
-                                artifactStorageStatus = "حُفظ الملف بشكل خاص في Firebase Storage وربطت بياناته بقاعدة Firestore • ${record.id}"
-                            } catch (error: Exception) {
-                                artifactStorageStatus = error.message ?: "تعذر حفظ الملف"
-                            }
-                            busy = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && selectedFile != null
-                ) { Text("حفظ نسخة خاصة في قاعدة البيانات") }
-                Text(artifactStorageStatus, color = WormMuted, fontSize = 10.sp, lineHeight = 16.sp)
-                Button(
-                    onClick = {
-                        val uri = selectedFile ?: return@Button
-                        scope.launch {
-                            busy = true
-                            try {
-                                val result = WormAiClient.analyzeFile(context, uri, filePrompt)
-                                response = result.answer
-                                delegated = result.delegatedTo
-                                agentReports = result.agentReports
-                                fileHash = result.sha256.orEmpty()
-                                status = result.analysisStatus ?: "اكتمل التحليل"
-                                selectedFile = null
-                                selectedName = ""
-                            } catch (error: Exception) { response = error.message ?: "فشل تحليل الملف" }
-                            busy = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && selectedFile != null && WormAiClient.isConfigured(context)
-                ) { Text("إرسال الملف للتحليل") }
-                if (selectedName.endsWith(".apk", ignoreCase = true)) {
+                if (selectedFile != null && selectedName.endsWith(".apk", ignoreCase = true)) {
                     ListItem(
                         headlineContent = { Text("تحليل APK ساكن محلي", color = WormGold) },
                         supportingContent = { Text("قراءة Manifest والأذونات والأنشطة والخدمات والمستقبلات والمزوّدات دون تثبيت APK أو تشغيله.", color = WormMuted) },
@@ -252,9 +196,7 @@ fun WormChatScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !busy && selectedFile != null
                     ) { Text("فحص Manifest والأذونات محلياً") }
-                    if (apkReport.isNotBlank()) {
-                        Text(apkReport, color = Color.White, fontSize = 10.sp, lineHeight = 16.sp)
-                    }
+                    if (apkReport.isNotBlank()) Text(apkReport, color = Color.White, fontSize = 10.sp, lineHeight = 16.sp)
                 }
             }
         }
@@ -262,7 +204,6 @@ fun WormChatScreen(onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("تقرير ورم جيبتي", color = WormViolet, fontWeight = FontWeight.Bold)
                 if (delegated.isNotEmpty()) Text("العقول المكلّفة: " + delegated.joinToString(" • "), color = WormGold, fontSize = 11.sp)
-                if (fileHash.isNotBlank()) Text("SHA-256: $fileHash", color = WormGold, fontSize = 10.sp, lineHeight = 16.sp)
                 Text(historyStatus, color = WormGold, fontSize = 10.sp)
                 Text(response, color = Color.White, fontSize = 13.sp, lineHeight = 21.sp)
                 agentReports.forEach { report ->
@@ -277,28 +218,6 @@ fun WormChatScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(20.dp))
     }
-}
-
-private fun wormFingerprint(context: android.content.Context, uri: Uri): Pair<Long, String> {
-    val digest = MessageDigest.getInstance("SHA-256")
-    var totalBytes = 0L
-    val input = context.contentResolver.openInputStream(uri)
-        ?: throw IllegalStateException("تعذر فتح الملف المحدد")
-    input.use { stream ->
-        val buffer = ByteArray(8192)
-        while (true) {
-            val read = stream.read(buffer)
-            if (read < 0) break
-            totalBytes += read
-            require(totalBytes <= 20L * 1024L * 1024L) { "حجم الملف يتجاوز الحد المسموح 20 MB" }
-            digest.update(buffer, 0, read)
-        }
-    }
-    require(totalBytes > 0L) { "الملف فارغ" }
-    val hash = digest.digest().joinToString("") { byte ->
-        (byte.toInt() and 0xff).toString(16).padStart(2, '0')
-    }
-    return totalBytes to hash
 }
 
 private fun wormDisplayName(context: android.content.Context, uri: Uri): String? = try {
