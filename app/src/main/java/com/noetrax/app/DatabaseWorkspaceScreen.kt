@@ -1,5 +1,10 @@
 package com.noetrax.app
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,11 +30,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.firestore.DocumentSnapshot
+import java.security.MessageDigest
 
 private val DataPanel = Color(0xFF10131B)
 private val DataGold = Color(0xFFE4BE70)
@@ -38,7 +45,9 @@ private val DataRed = Color(0xFFE51B32)
 
 @Composable
 fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
     val database = remember { NoetraxDatabase() }
+    val artifactStorage = remember { NoetraxArtifactStorage() }
     val tasks = remember { mutableStateListOf<DocumentSnapshot>() }
     val approvals = remember { mutableStateListOf<DocumentSnapshot>() }
     val projects = remember { mutableStateListOf<DocumentSnapshot>() }
@@ -48,6 +57,57 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
     var projectName by remember { mutableStateOf("") }
     var projectPlatform by remember { mutableStateOf("Android") }
     var status by remember { mutableStateOf("يتم الاتصال بقاعدة البيانات…") }
+    var uploadingArtifact by remember { mutableStateOf(false) }
+
+    val filePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null && !uploadingArtifact) {
+            uploadingArtifact = true
+            status = "جارٍ فحص الملف ورفعه بشكل خاص…"
+            Thread {
+                try {
+                    val resolver = context.contentResolver
+                    val displayName = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        }?.takeIf { it.isNotBlank() } ?: "artifact.bin"
+                    val detectedMime = resolver.getType(uri) ?: "application/octet-stream"
+                    val mimeType = detectedMime.takeIf {
+                        Regex("^(application|audio|font|image|message|model|multipart|text|video)/[A-Za-z0-9.+-]+$").matches(it)
+                    } ?: "application/octet-stream"
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    var totalBytes = 0L
+                    resolver.openInputStream(uri)?.use { input ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            totalBytes += count
+                            require(totalBytes <= 20L * 1024L * 1024L) { "حجم الملف يتجاوز الحد المسموح 20 MB" }
+                            digest.update(buffer, 0, count)
+                        }
+                    } ?: error("تعذر قراءة الملف المحدد")
+                    require(totalBytes > 0L) { "الملف فارغ" }
+                    val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                    artifactStorage.upload(uri, displayName, mimeType, totalBytes, sha256)
+                        .addOnSuccessListener {
+                            uploadingArtifact = false
+                            status = "تم رفع الملف وحفظ بياناته بشكل خاص"
+                        }
+                        .addOnFailureListener { error ->
+                            uploadingArtifact = false
+                            status = "فشل رفع الملف: ${error.localizedMessage ?: "خطأ غير معروف"}"
+                        }
+                } catch (error: Exception) {
+                    context.mainExecutor.execute {
+                        uploadingArtifact = false
+                        status = "تعذر تجهيز الملف: ${error.localizedMessage ?: "خطأ غير معروف"}"
+                    }
+                }
+            }.start()
+        }
+    }
 
     DisposableEffect(database) {
         val taskListener = database.listenTasks(
@@ -170,6 +230,11 @@ fun DatabaseWorkspaceScreen(onBack: () -> Unit) {
             }
         }
         Text("الملفات الخاصة المحفوظة (${artifacts.size})", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Button(
+            onClick = { filePicker.launch(arrayOf("*/*")) },
+            enabled = !uploadingArtifact,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (uploadingArtifact) "جارٍ رفع الملف…" else "اختيار ملف ورفعه بأمان") }
         if (artifacts.isEmpty()) Text("لا توجد ملفات مرفوعة بعد.", color = DataMuted, fontSize = 12.sp)
         artifacts.forEach { item ->
             Card(colors = CardDefaults.cardColors(containerColor = DataPanel), shape = RoundedCornerShape(13.dp)) {
