@@ -78,7 +78,6 @@ fun WormChatScreen(onBack: () -> Unit) {
     val database = remember { NoetraxDatabase() }
     var conversationId by remember { mutableStateOf<String?>(null) }
     var historyStatus by remember { mutableStateOf("سجل المحادثة السحابي جاهز") }
-    var artifactStorageStatus by remember { mutableStateOf("الملفات لا تُحفظ سحابياً إلا عند اختيارك ذلك") }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         // Never show a previous APK's report after the user selects a different file.
@@ -109,128 +108,7 @@ fun WormChatScreen(onBack: () -> Unit) {
                 Text("اتصال المحرك الخاص", color = WormGold, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Worker HTTPS URL") }, singleLine = true)
                 OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("كلمة مرور الخادم السرية") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                Button(
-                    onClick = {
-                        try {
-                            WormAiClient.saveSettings(context, endpoint, password)
-                            password = ""
-                            status = "تم حفظ الاتصال مشفّراً على الجهاز"
-                        } catch (error: Exception) { status = error.message ?: "تعذر حفظ الإعدادات" }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = endpoint.startsWith("https://") && password.length >= 32
-                ) { Text("حفظ الإعدادات") }
-                OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            status = try { WormAiClient.testConnection(context) } catch (error: Exception) { error.message ?: "فشل الاتصال" }
-                            busy = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && endpoint.startsWith("https://")
-                ) { Text("اختبار الخادم") }
-                Text(status, color = if (status.contains("متصل") || status.contains("مشفّراً")) Color(0xFF59D6A2) else WormGold, fontSize = 11.sp)
-            }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = WormPanel), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("أوامر القائد", color = WormGold, fontWeight = FontWeight.Bold)
-                OutlinedTextField(
-                    value = message, onValueChange = { message = it },
-                    modifier = Modifier.fillMaxWidth(), label = { Text("اكتب المهمة أو الأمر") },
-                    placeholder = { Text("مثلاً: حلّل هذا المشروع ووزّع المهام على DEV وSECURITY...") },
-                    minLines = 3, maxLines = 6
-                )
-                Button(
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            try {
-                                val promptText = message.trim()
-                                val conversation = conversationId ?: database.createConversation("محادثة ورم جيبتي").awaitResult().id.also { conversationId = it }
-                                database.addMessage(conversation, "user", promptText).awaitResult()
-                                val result = WormAiClient.ask(context, promptText)
-                                database.addMessage(conversation, "assistant", result.answer).awaitResult()
-                                historyStatus = "تم حفظ السؤال والرد في سجل المحادثة" 
-                                response = result.answer
-                                delegated = result.delegatedTo
-                                agentReports = result.agentReports
-                                fileHash = ""
-                                message = ""
-                            } catch (error: Exception) { response = error.message ?: "تعذر تنفيذ الطلب" }
-                            busy = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && message.isNotBlank() && WormAiClient.isConfigured(context)
-                ) {
-                    if (busy) CircularProgressIndicator(modifier = Modifier.height(18.dp), color = Color.White)
-                    else { Icon(Icons.Default.Send, contentDescription = null); Text("  أرسل الأمر إلى ورم جيبتي") }
-                }
-            }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = WormPanel), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("مختبر الصور والملفات والفيديو", color = WormGold, fontWeight = FontWeight.Bold)
-                Text("اختر الملف بنفسك من منتقي Android (حتى 20 MB). سيُرسل إلى Google Gemini عبر الخادم لتحليله؛ لا ترسل كلمات مرور أو بيانات شديدة الحساسية. لا يتم الوصول إلى بقية ملفات الهاتف.", color = WormGold, fontSize = 11.sp, lineHeight = 18.sp)
-                OutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-                    Icon(Icons.Default.AttachFile, contentDescription = null)
-                    Text(if (selectedName.isBlank()) "اختيار صورة / فيديو / ملف / APK" else "الملف: $selectedName")
-                }
-                OutlinedTextField(value = filePrompt, onValueChange = { filePrompt = it }, modifier = Modifier.fillMaxWidth(), label = { Text("ماذا تريد من ورم أن يفعل بالملف؟") }, minLines = 2)
-                Button(
-                    onClick = {
-                        val uri = selectedFile ?: return@Button
-                        scope.launch {
-                            busy = true
-                            artifactStorageStatus = "جارٍ حفظ نسخة خاصة…"
-                            try {
-                                val (sizeBytes, sha256) = withContext(Dispatchers.IO) {
-                                    wormFingerprint(context, uri)
-                                }
-                                val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                                val record = NoetraxArtifactStorage().upload(
-                                    uri = uri,
-                                    displayName = selectedName.ifBlank { "artifact.bin" },
-                                    mimeType = mimeType,
-                                    sizeBytes = sizeBytes,
-                                    sha256 = sha256
-                                ).awaitResult()
-                                artifactStorageStatus = "حُفظ الملف بشكل خاص في Firebase Storage وربطت بياناته بقاعدة Firestore • ${record.id}"
-                            } catch (error: Exception) {
-                                artifactStorageStatus = error.message ?: "تعذر حفظ الملف"
-                            }
-                            busy = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && selectedFile != null
-                ) { Text("حفظ نسخة خاصة في قاعدة البيانات") }
-                Text(artifactStorageStatus, color = WormMuted, fontSize = 10.sp, lineHeight = 16.sp)
-                Button(
-                    onClick = {
-                        val uri = selectedFile ?: return@Button
-                        scope.launch {
-                            busy = true
-                            try {
-                                val result = WormAiClient.analyzeFile(context, uri, filePrompt)
-                                response = result.answer
-                                delegated = result.delegatedTo
-                                agentReports = result.agentReports
-                                fileHash = result.sha256.orEmpty()
-                                status = result.analysisStatus ?: "اكتمل التحليل"
-                                selectedFile = null
-                                selectedName = ""
-                            } catch (error: Exception) { response = error.message ?: "فشل تحليل الملف" }
-                            busy = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && selectedFile != null && WormAiClient.isConfigured(context)
-                ) { Text("إرسال الملف للتحليل") }
-                if (selectedName.endsWith(".apk", ignoreCase = true)) {
+                if (selectedFile != null && selectedName.endsWith(".apk", ignoreCase = true)) {
                     ListItem(
                         headlineContent = { Text("تحليل APK ساكن محلي", color = WormGold) },
                         supportingContent = { Text("قراءة Manifest والأذونات والأنشطة والخدمات والمستقبلات والمزوّدات دون تثبيت APK أو تشغيله.", color = WormMuted) },
